@@ -16,6 +16,7 @@
     "dev:api": "npm run dev -w @collabwrite/backend",
     "dev:web": "npm run dev -w @collabwrite/frontend",
     "build": "npm run build -w @collabwrite/shared && npm run build -w @collabwrite/backend && npm run build -w @collabwrite/frontend",
+    "start": "npm start -w @collabwrite/backend",
     "typecheck": "npm run build -w @collabwrite/shared && npm run typecheck -w @collabwrite/backend && npm run typecheck -w @collabwrite/frontend",
     "pretest": "npm run build -w @collabwrite/shared",
     "test": "npm run test -w @collabwrite/backend && npm run test -w @collabwrite/frontend"

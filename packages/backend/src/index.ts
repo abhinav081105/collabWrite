@@ -19,9 +19,14 @@ async function main(): Promise<void> {
   const backendRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
   const repoRoot = path.resolve(backendRoot, '..', '..');
   const frontendDir = path.resolve(repoRoot, env.FRONTEND_DIST_DIR);
-  const serveFrontend = env.SERVE_FRONTEND && existsSync(path.join(frontendDir, 'index.html'));
-  if (env.SERVE_FRONTEND && !serveFrontend) {
-    console.warn(`[api] SERVE_FRONTEND is set but ${frontendDir} has no index.html; build the frontend first.`);
+  const frontendIndex = path.join(frontendDir, 'index.html');
+  // Production deployments normally serve the built SPA from the same process
+  // (single-service Render setup). `SERVE_FRONTEND` can force it on in other
+  // environments, and a missing build is reported clearly in the logs.
+  const serveFrontendRequested = env.SERVE_FRONTEND || env.NODE_ENV === 'production';
+  const serveFrontend = serveFrontendRequested && existsSync(frontendIndex);
+  if (serveFrontendRequested && !serveFrontend) {
+    console.warn(`[api] frontend build not found at ${frontendIndex}; serving the API only.`);
   }
 
   const app = createApp({
