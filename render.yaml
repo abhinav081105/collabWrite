@@ -18,6 +18,11 @@ services:
     healthCheckPath: /health
     maxShutdownDelaySeconds: 60
     envVars:
+      # Vite uses NODE_ENV to pick the React production transform and to set
+      # `import.meta.env.PROD`. Without this, the build can emit a development
+      # bundle that calls http://localhost:3001 from the browser.
+      - key: NODE_ENV
+        value: production
       - key: COLLAB_ON_API_PORT
         value: "true"
       - key: SERVE_FRONTEND

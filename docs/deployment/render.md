@@ -109,6 +109,7 @@ for API and WebSocket URLs.
 
 | Variable | Value | Purpose |
 | --- | --- | --- |
+| `NODE_ENV` | `production` | Makes Vite emit a production bundle (React prod build, same-origin API/WebSocket URLs). |
 | `COLLAB_ON_API_PORT` | `true` | Run API + collaboration WebSocket on `PORT`. |
 | `SERVE_FRONTEND` | `true` | Force serving the built frontend. In production the backend serves it automatically whenever `packages/frontend/dist/index.html` exists. |
 | `COLLAB_DATA_DIR` | `/tmp/collabwrite-data` (free) or `/var/data` (disk) | Where JSON stores and `.ybin` snapshots live. |
@@ -120,6 +121,13 @@ application; the service reads it from the environment.
 
 ## Troubleshooting
 
+- **"Could not reach the server" / sign-in fails on phones** — the deployed
+  frontend was built with `NODE_ENV` unset or `development`, so Vite compiled
+  `PROD` to `false` and the app called `http://localhost:3001`. The app now
+  chooses the page origin whenever the hostname is not `localhost`, and
+  `vite.config.ts` forces a production build. Make sure `NODE_ENV=production`
+  is set for the service, then redeploy with **Clear build cache & deploy**.
+  The built bundle should be ~1.7 MB, not ~1.9 MB.
 - **`Cannot GET /`** — the API is running but `packages/frontend/dist/index.html`
   is missing. Confirm the build command is
   `npm ci --include=dev && npm run build` (the root build compiles shared,
