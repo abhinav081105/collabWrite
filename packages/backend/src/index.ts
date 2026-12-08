@@ -1,0 +1,99 @@
+import { existsSync } from 'node:fs';
+import type { Server as HttpServer } from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { env } from './config/env.js';
+import { createApp } from './app.js';
+import { createCollaborationServer } from './collaboration/server.js';
+import { createCommentStore } from './store/comment-store.js';
+import { createUserStore } from './store/user-store.js';
+import { createDocumentRegistry } from './store/document-registry.js';
+
+async function main(): Promise<void> {
+  const features = { collaboration: true, ai: env.AI_ENABLED };
+
+  const users = createUserStore(env.COLLAB_DATA_DIR);
+  const registry = createDocumentRegistry(env.COLLAB_DATA_DIR);
+  const comments = createCommentStore(env.COLLAB_DATA_DIR);
+
+  const backendRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+  const repoRoot = path.resolve(backendRoot, '..', '..');
+  const frontendDir = path.resolve(repoRoot, env.FRONTEND_DIST_DIR);
+  const serveFrontend = env.SERVE_FRONTEND && existsSync(path.join(frontendDir, 'index.html'));
+  if (env.SERVE_FRONTEND && !serveFrontend) {
+    console.warn(`[api] SERVE_FRONTEND is set but ${frontendDir} has no index.html; build the frontend first.`);
+  }
+
+  const app = createApp({
+    features,
+    users,
+    registry,
+    comments,
+    staticDir: serveFrontend ? frontendDir : undefined,
+  });
+
+  const sharedPort = env.COLLAB_ON_API_PORT || env.COLLAB_PORT === env.PORT;
+  const collaborationServer = createCollaborationServer({
+    port: sharedPort ? env.PORT : env.COLLAB_PORT,
+    dataDir: env.COLLAB_DATA_DIR,
+    registry,
+  });
+
+  let httpServer: HttpServer;
+
+  if (sharedPort) {
+    // Platforms such as Render expose a single public port, so the API and the
+    // collaboration WebSocket server share one HTTP server. Hocuspocus owns the
+    // server (and its upgrade handler); Express handles the HTTP requests.
+    httpServer = collaborationServer.httpServer;
+    httpServer.removeAllListeners('request');
+    httpServer.on('request', app);
+
+    await new Promise<void>((resolve, reject) => {
+      const onError = (error: Error) => {
+        httpServer.off('error', onError);
+        reject(error);
+      };
+      httpServer.once('error', onError);
+      httpServer.listen(env.PORT, '0.0.0.0', () => {
+        httpServer.off('error', onError);
+        resolve();
+      });
+    });
+
+    console.log(`[api] listening on http://localhost:${env.PORT}`);
+    console.log(`[collab] sharing the API port on ws://localhost:${env.PORT}`);
+  } else {
+    httpServer = await new Promise<HttpServer>((resolve) => {
+      const server = app.listen(env.PORT, '0.0.0.0', () => resolve(server));
+    });
+    console.log(`[api] listening on http://localhost:${env.PORT}`);
+
+    await collaborationServer.listen(env.COLLAB_PORT);
+    console.log(`[collab] listening on ws://localhost:${env.COLLAB_PORT}`);
+  }
+
+  console.log(`[collab] persisting documents in ${env.COLLAB_DATA_DIR}`);
+  if (serveFrontend) console.log(`[api] serving the frontend from ${frontendDir}`);
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[api] received ${signal}, shutting down`);
+    await collaborationServer.destroy();
+    if (sharedPort) {
+      // destroy() already closed the shared HTTP server.
+      process.exit(0);
+    }
+    httpServer.close(() => process.exit(0));
+  };
+
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+}
+
+main().catch((error: unknown) => {
+  console.error('[api] failed to start', error);
+  process.exit(1);
+});

@@ -1,0 +1,33 @@
+# Render Blueprint for CollabWrite (single-service, free-tier friendly).
+#
+# The API, the collaboration WebSocket server, and the built frontend all run
+# on one port, which is what Render exposes to the internet.
+#
+# Free instances have an ephemeral filesystem: accounts, documents, and
+# comments are lost whenever the service restarts, redeploys, or spins down
+# after 15 minutes of inactivity. See docs/deployment/render.md for the
+# persistent-disk upgrade.
+services:
+  - type: web
+    name: collabwrite
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start -w @collabwrite/backend
+    healthCheckPath: /health
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: COLLAB_ON_API_PORT
+        value: "true"
+      - key: SERVE_FRONTEND
+        value: "true"
+      # Free instances have no persistent disk, so keep the data in /tmp.
+      - key: COLLAB_DATA_DIR
+        value: /tmp/collabwrite-data
+      # Generated once and preserved across deploys.
+      - key: AUTH_SECRET
+        generateValue: true
+      # Keep AI off until you add provider keys in the Render dashboard.
+      - key: AI_ENABLED
+        value: "false"
