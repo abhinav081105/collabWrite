@@ -6,14 +6,14 @@ export type Route =
 
 export function parseRoute(search: string): Route {
   const params = new URLSearchParams(search);
-  if (params.get('view') === 'dashboard') {
+  const doc = params.get('doc');
+  if (params.get('view') === 'dashboard' || !doc || doc.trim().length === 0) {
     return { view: 'dashboard' };
   }
-  const doc = params.get('doc');
   const share = params.get('share');
   return {
     view: 'document',
-    documentId: doc && doc.trim().length > 0 ? doc.trim() : 'demo',
+    documentId: doc.trim(),
     share: share && share.trim().length > 0 ? share.trim() : undefined,
   };
 }
