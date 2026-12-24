@@ -54,6 +54,8 @@ beforeAll(async () => {
   process.env.AI_KEY_QUICK_EDIT = 'test-quick-key';
   process.env.AI_MODEL_WRITING = PRIMARY_MODEL;
   process.env.AI_MODEL_WRITING_FALLBACK = FALLBACK_MODEL;
+  process.env.AI_MODEL_QUICK_EDIT = 'quick-edit-model';
+  process.env.AI_MODEL_QUICK_EDIT_FALLBACK = 'quick-edit-model';
   process.env.AI_MAX_RETRIES = '0';
 
   const { createApp } = await import('../src/app.js');
@@ -137,7 +139,7 @@ describe('POST /ai/stream', () => {
       type: 'error',
       code: 'rate_limited',
       retryable: true,
-      model: 'google/gemma-4-26b-a4b-it:free',
+      model: 'quick-edit-model',
     });
   });
 

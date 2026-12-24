@@ -41,17 +41,35 @@ const EnvSchema = z.object({
   AI_PROVIDER_NOTE: AiProviderSchema.optional(),
 
   OPENROUTER_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
-  AI_MODEL_RESEARCH: z.string().min(1).default('nvidia/nemotron-3-ultra-550b-a55b:free'),
-  AI_MODEL_WRITING: z.string().min(1).default('google/gemma-4-31b-it:free'),
-  AI_MODEL_QUICK_EDIT: z.string().min(1).default('google/gemma-4-26b-a4b-it:free'),
-  AI_MODEL_NOTE: z.string().min(1).default('dots-studio/dots-3-note-preview:free'),
-  AI_MODEL_WRITING_FALLBACK: z.string().min(1).default('google/gemma-4-26b-a4b-it:free'),
+  // OpenRouter's free model catalog changes often; these defaults were verified
+  // against the live streaming API for all four roles. Override via environment
+  // when a different model or paid key is available.
+  AI_MODEL_RESEARCH: z
+    .string()
+    .min(1)
+    .default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
+  AI_MODEL_WRITING: z
+    .string()
+    .min(1)
+    .default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
+  AI_MODEL_QUICK_EDIT: z
+    .string()
+    .min(1)
+    .default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
+  AI_MODEL_NOTE: z.string().min(1).default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
+  AI_MODEL_RESEARCH_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
+  AI_MODEL_WRITING_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
+  AI_MODEL_QUICK_EDIT_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
+  AI_MODEL_NOTE_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
 
   AI_KEY_RESEARCH: z.string().optional(),
   AI_KEY_WRITING: z.string().optional(),
   AI_KEY_QUICK_EDIT: z.string().optional(),
   AI_KEY_NOTE: z.string().optional(),
+  AI_KEY_RESEARCH_FALLBACK: z.string().optional(),
   AI_KEY_WRITING_FALLBACK: z.string().optional(),
+  AI_KEY_QUICK_EDIT_FALLBACK: z.string().optional(),
+  AI_KEY_NOTE_FALLBACK: z.string().optional(),
 
   NVIDIA_BASE_URL: z.string().url().default('https://integrate.api.nvidia.com/v1'),
   AI_MODEL_NVIDIA: z.string().min(1).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
@@ -66,6 +84,8 @@ const EnvSchema = z.object({
   AI_RETRY_BASE_MS: z.coerce.number().int().positive().default(500),
   AI_RETRY_MAX_MS: z.coerce.number().int().positive().default(8000),
   AI_RETRY_AFTER_CAP_MS: z.coerce.number().int().positive().default(30000),
+  /** Per-attempt cap so a stalled upstream model cannot hang a request for minutes. */
+  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(45000),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -132,7 +152,14 @@ export const aiConfig = {
     seed: env.AI_NVIDIA_SEED,
   } satisfies AiNvidiaConfig,
   models: {
-    research: { id: env.AI_MODEL_RESEARCH, apiKey: env.AI_KEY_RESEARCH },
+    research: {
+      id: env.AI_MODEL_RESEARCH,
+      apiKey: env.AI_KEY_RESEARCH,
+      fallback: {
+        id: env.AI_MODEL_RESEARCH_FALLBACK,
+        apiKey: env.AI_KEY_RESEARCH_FALLBACK ?? env.AI_KEY_RESEARCH ?? env.AI_KEY_WRITING,
+      },
+    },
     writing: {
       id: env.AI_MODEL_WRITING,
       apiKey: env.AI_KEY_WRITING,
@@ -141,8 +168,22 @@ export const aiConfig = {
         apiKey: env.AI_KEY_WRITING_FALLBACK ?? env.AI_KEY_WRITING,
       },
     },
-    'quick-edit': { id: env.AI_MODEL_QUICK_EDIT, apiKey: env.AI_KEY_QUICK_EDIT },
-    note: { id: env.AI_MODEL_NOTE, apiKey: env.AI_KEY_NOTE },
+    'quick-edit': {
+      id: env.AI_MODEL_QUICK_EDIT,
+      apiKey: env.AI_KEY_QUICK_EDIT,
+      fallback: {
+        id: env.AI_MODEL_QUICK_EDIT_FALLBACK,
+        apiKey: env.AI_KEY_QUICK_EDIT_FALLBACK ?? env.AI_KEY_QUICK_EDIT ?? env.AI_KEY_WRITING,
+      },
+    },
+    note: {
+      id: env.AI_MODEL_NOTE,
+      apiKey: env.AI_KEY_NOTE,
+      fallback: {
+        id: env.AI_MODEL_NOTE_FALLBACK,
+        apiKey: env.AI_KEY_NOTE_FALLBACK ?? env.AI_KEY_NOTE ?? env.AI_KEY_WRITING,
+      },
+    },
   } satisfies Record<string, AiModelConfig>,
   retry: {
     maxRetries: env.AI_MAX_RETRIES,
@@ -150,4 +191,5 @@ export const aiConfig = {
     maxDelayMs: env.AI_RETRY_MAX_MS,
     retryAfterCapMs: env.AI_RETRY_AFTER_CAP_MS,
   } satisfies AiRetrySettings,
+  requestTimeoutMs: env.AI_REQUEST_TIMEOUT_MS,
 } as const;

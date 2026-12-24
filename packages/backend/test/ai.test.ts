@@ -74,6 +74,9 @@ beforeAll(async () => {
   process.env.AI_KEY_QUICK_EDIT = 'test-quick-key';
   process.env.AI_MODEL_WRITING = PRIMARY_MODEL;
   process.env.AI_MODEL_WRITING_FALLBACK = FALLBACK_MODEL;
+  // Keep quick-edit single-model so retry/failure paths can be isolated.
+  process.env.AI_MODEL_QUICK_EDIT = 'quick-edit-model';
+  process.env.AI_MODEL_QUICK_EDIT_FALLBACK = 'quick-edit-model';
   mod = (await import('../src/ai/openrouter.js')) as OpenRouterModule;
 });
 
@@ -180,6 +183,104 @@ describe('streamChat failure handling', () => {
     expect(delays).toEqual([1000]);
     const fallbackLog = events.find((entry) => entry.event === 'fallback');
     expect(fallbackLog?.fields).toMatchObject({ from: PRIMARY_MODEL, to: FALLBACK_MODEL });
+  });
+
+  it('falls back without retrying when the primary model is retired (404)', async () => {
+    const fetchMock = stubFetch(
+      errorResponse(404),
+      okResponse(contentFrames('fallback text', FALLBACK_MODEL)),
+    );
+    const { runtime, delays, events } = makeRuntime();
+
+    const result = await mod.streamChat(
+      'writing',
+      [{ role: 'user', content: 'hi' }],
+      { onDelta: () => undefined },
+      runtime,
+    );
+
+    expect(result.text).toBe('fallback text');
+    expect(result.fallback).toBe(true);
+    expect(delays).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(events.some((entry) => entry.event === 'fallback')).toBe(true);
+  });
+
+  it('treats an in-stream provider error frame as a retryable upstream failure', async () => {
+    const errorFrame =
+      `data: ${JSON.stringify({
+        model: 'unknown',
+        choices: [],
+        error: { code: 504, message: 'The operation was aborted', metadata: { error_type: 'timeout' } },
+      })}\n\n`;
+    const fetchMock = stubFetch(
+      new Response(errorFrame, { status: 200 }),
+      okResponse(contentFrames('recovered text', FALLBACK_MODEL)),
+    );
+    const { runtime, delays, events } = makeRuntime({ maxRetries: 0 });
+
+    const result = await mod.streamChat(
+      'writing',
+      [{ role: 'user', content: 'hi' }],
+      { onDelta: () => undefined },
+      runtime,
+    );
+
+    expect(result.text).toBe('recovered text');
+    expect(result.model).toBe(FALLBACK_MODEL);
+    expect(result.fallback).toBe(true);
+    expect(delays).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(events.some((entry) => entry.event === 'fallback')).toBe(true);
+  });
+
+  it('treats an empty completion as an eligible upstream failure', async () => {
+    const empty = `data: ${JSON.stringify({ model: 'unknown', choices: [] })}\n\ndata: [DONE]\n\n`;
+    const fetchMock = stubFetch(
+      new Response(empty, { status: 200 }),
+      okResponse(contentFrames('recovered text', FALLBACK_MODEL)),
+    );
+    const { runtime, delays } = makeRuntime({ maxRetries: 0 });
+
+    const result = await mod.streamChat(
+      'writing',
+      [{ role: 'user', content: 'hi' }],
+      { onDelta: () => undefined },
+      runtime,
+    );
+
+    expect(result.text).toBe('recovered text');
+    expect(result.fallback).toBe(true);
+    expect(delays).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('caps a stalled provider attempt and falls back', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('The operation was aborted.', 'AbortError')),
+            );
+          }),
+      )
+      .mockResolvedValueOnce(okResponse(contentFrames('timely text', FALLBACK_MODEL)));
+    vi.stubGlobal('fetch', fetchMock);
+    const { runtime, delays } = makeRuntime({ maxRetries: 0 });
+
+    const result = await mod.streamChat(
+      'writing',
+      [{ role: 'user', content: 'hi' }],
+      { onDelta: () => undefined },
+      { ...runtime, timeoutMs: 20 },
+    );
+
+    expect(result.text).toBe('timely text');
+    expect(result.fallback).toBe(true);
+    expect(delays).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('reports failure when both primary and fallback are unavailable', async () => {

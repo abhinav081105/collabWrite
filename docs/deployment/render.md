@@ -90,13 +90,32 @@ add the provider key(s) in **Dashboard → your service → Environment** and se
 
 ```text
 AI_ENABLED=true
-AI_PROVIDER=nvidia            # or openrouter
-AI_KEY_NVIDIA=nvapi-...
-# or per-role OpenRouter keys: AI_KEY_RESEARCH / AI_KEY_WRITING / ...
+AI_PROVIDER=openrouter        # or nvidia
+# OpenRouter: one key is enough; per-role overrides are optional.
+AI_KEY_WRITING=sk-or-v1-...
+# NVIDIA (if AI_PROVIDER=nvidia):
+# AI_KEY_NVIDIA=nvapi-...
 ```
 
 Keys are read server-side only. Never put them in `render.yaml` or any
 `VITE_*` variable.
+
+Model IDs default to free OpenRouter models that were verified against the
+live streaming `/chat/completions` API, with a fallback for each role. Render
+environment variables override these defaults, so if you previously set
+`AI_MODEL_*` (for example `google/gemma-4-31b-it:free` or
+`nvidia/nemotron-3-ultra-550b-a55b:free`), delete those overrides or update
+them to the current defaults from `.env.example`. Stale model IDs produce
+`404`, `429`, or in-stream `504` errors in the AI panel.
+
+Each attempt is capped by `AI_REQUEST_TIMEOUT_MS` (default 45 s). Provider
+errors delivered inside a 200 SSE stream and empty completions are treated as
+upstream failures rather than successful responses, so the request retries or
+moves to the configured fallback and surfaces a coded error if all attempts
+fail. To check which models are live, send a request to `POST /ai/stream` with
+`{"role":"writing","messages":[{"role":"user","content":"hi"}]}`; a healthy
+response ends with a `done` event containing non-empty `text` and a real
+`model` name (never `"unknown"`).
 
 ## Optional: custom domain
 
@@ -146,6 +165,12 @@ application; the service reads it from the environment.
   instance with the disk configuration above.
 - **Health check fails.** `GET /health` should return JSON with
   `"status":"ok"`. Check the service logs for startup errors.
+- **AI says `rate_limited`, `404`, `empty_response`, or times out.** The model
+  configured in the Render environment is retired, overloaded, or its free pool
+  is exhausted. Remove stale `AI_MODEL_*` overrides or set them to the working
+  defaults in `.env.example`, then redeploy. Verify with `POST /ai/stream`; a
+  working response ends with a `done` event containing non-empty `text` and
+  `model`.
 
 ## Alternative: split frontend and backend
 

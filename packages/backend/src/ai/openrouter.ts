@@ -11,6 +11,7 @@ export type AiLogger = (event: string, fields: Record<string, unknown>) => void;
 
 export interface StreamChatRuntime {
   settings?: AiRetrySettings;
+  timeoutMs?: number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   random?: () => number;
   logger?: AiLogger;
@@ -231,6 +232,8 @@ interface ChatCompletionChunk {
     delta?: { content?: string | null; reasoning?: string | null; reasoning_content?: string | null };
   }>;
   usage?: unknown;
+  /** OpenRouter can report provider timeouts inside a 200 SSE stream. */
+  error?: { code?: number | string; message?: string; metadata?: { error_type?: string } };
 }
 
 async function runAttempt(
@@ -238,100 +241,147 @@ async function runAttempt(
   messages: AiChatMessage[],
   handlers: StreamChatHandlers,
   state: AttemptState,
+  timeoutMs: number,
 ): Promise<AttemptResult> {
-  let response: Response;
-  try {
-    response = await fetch(`${target.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: buildHeaders(target),
-      body: JSON.stringify(buildRequestBody(target, messages)),
-      signal: handlers.signal,
-    });
-  } catch (error) {
-    if (isAbort(error)) throw error;
-    throw new AiUpstreamError('Network error contacting the AI provider', {
-      code: 'network_error',
+  const attemptController = new AbortController();
+  const onAbort = (): void => attemptController.abort();
+  handlers.signal?.addEventListener('abort', onAbort, { once: true });
+  const timer = setTimeout(() => attemptController.abort(), timeoutMs);
+  const normalizeError = (error: unknown, model: string): unknown => {
+    if (isAbort(error)) {
+      if (handlers.signal?.aborted) return error;
+      return new AiUpstreamError('AI provider request timed out', {
+        code: 'provider_error',
+        retryable: true,
+        model,
+      });
+    }
+    if (error instanceof AiUpstreamError) return error;
+    return new AiUpstreamError('AI stream was interrupted', {
+      code: 'stream_interrupted',
       retryable: true,
-      model: target.id,
+      model,
     });
-  }
-
-  if (!response.ok || !response.body) {
-    const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
-    await response.text().catch(() => '');
-    const { code, retryable } = classifyStatus(response.status);
-    throw new AiUpstreamError(`AI provider request failed with status ${response.status}`, {
-      status: response.status,
-      code,
-      retryable,
-      retryAfterMs,
-      model: target.id,
-    });
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let text = '';
-  let reasoning = '';
-  let usage: unknown;
-  let servedModel = target.id;
-
-  const handleLine = (rawLine: string): void => {
-    const line = rawLine.trim();
-    if (line.length === 0 || line.startsWith(':')) return;
-    if (!line.startsWith('data:')) return;
-    const payload = line.slice(5).trim();
-    if (payload === '[DONE]') return;
-
-    let chunk: ChatCompletionChunk;
-    try {
-      chunk = JSON.parse(payload) as ChatCompletionChunk;
-    } catch {
-      return;
-    }
-
-    if (typeof chunk.model === 'string' && chunk.model.length > 0) servedModel = chunk.model;
-
-    const delta = chunk.choices?.[0]?.delta;
-    const reasoningDelta = delta?.reasoning ?? delta?.reasoning_content;
-    if (reasoningDelta) {
-      reasoning += reasoningDelta;
-      state.delivered = true;
-      handlers.onReasoning?.(reasoningDelta);
-    }
-    if (delta?.content) {
-      text += delta.content;
-      state.delivered = true;
-      handlers.onDelta(delta.content);
-    }
-    if (chunk.usage) usage = chunk.usage;
   };
 
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      let newline = buffer.indexOf('\n');
-      while (newline !== -1) {
-        handleLine(buffer.slice(0, newline));
-        buffer = buffer.slice(newline + 1);
-        newline = buffer.indexOf('\n');
-      }
+    let response: Response;
+    try {
+      response = await fetch(`${target.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: buildHeaders(target),
+        body: JSON.stringify(buildRequestBody(target, messages)),
+        signal: attemptController.signal,
+      });
+    } catch (error) {
+      throw normalizeError(error, target.id);
     }
-    if (buffer.length > 0) handleLine(buffer);
-  } catch (error) {
-    if (isAbort(error)) throw error;
-    throw new AiUpstreamError('AI stream was interrupted', {
-      code: 'stream_interrupted',
-      retryable: true,
-      model: servedModel,
-    });
-  }
 
-  return { text, reasoning: reasoning || undefined, usage, model: servedModel };
+    if (!response.ok || !response.body) {
+      const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
+      await response.text().catch(() => '');
+      const { code, retryable } = classifyStatus(response.status);
+      throw new AiUpstreamError(`AI provider request failed with status ${response.status}`, {
+        status: response.status,
+        code,
+        retryable,
+        retryAfterMs,
+        model: target.id,
+      });
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let text = '';
+    let reasoning = '';
+    let usage: unknown;
+    let servedModel = target.id;
+
+    const handleLine = (rawLine: string): void => {
+      const line = rawLine.trim();
+      if (line.length === 0 || line.startsWith(':')) return;
+      if (!line.startsWith('data:')) return;
+      const payload = line.slice(5).trim();
+      if (payload === '[DONE]') return;
+
+      let chunk: ChatCompletionChunk;
+      try {
+        chunk = JSON.parse(payload) as ChatCompletionChunk;
+      } catch {
+        return;
+      }
+
+      // OpenRouter sometimes sends a provider error inside a 200 SSE stream
+      // (e.g. a 504 timeout from the upstream model with model: "unknown").
+      if (chunk.error) {
+        const status = typeof chunk.error.code === 'number' ? chunk.error.code : undefined;
+        const classified = status !== undefined ? classifyStatus(status) : undefined;
+        throw new AiUpstreamError(
+          chunk.error.message || `AI provider stream error${status ? ` (${status})` : ''}`,
+          {
+            status,
+            code: classified?.code ?? 'provider_error',
+            retryable: classified?.retryable ?? true,
+            model: target.id,
+          },
+        );
+      }
+
+      if (
+        typeof chunk.model === 'string' &&
+        chunk.model.length > 0 &&
+        chunk.model !== 'unknown'
+      ) {
+        servedModel = chunk.model;
+      }
+
+      const delta = chunk.choices?.[0]?.delta;
+      const reasoningDelta = delta?.reasoning ?? delta?.reasoning_content;
+      if (reasoningDelta) {
+        reasoning += reasoningDelta;
+        state.delivered = true;
+        handlers.onReasoning?.(reasoningDelta);
+      }
+      if (delta?.content) {
+        text += delta.content;
+        state.delivered = true;
+        handlers.onDelta(delta.content);
+      }
+      if (chunk.usage) usage = chunk.usage;
+    };
+
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let newline = buffer.indexOf('\n');
+        while (newline !== -1) {
+          handleLine(buffer.slice(0, newline));
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf('\n');
+        }
+      }
+      if (buffer.length > 0) handleLine(buffer);
+    } catch (error) {
+      throw normalizeError(error, servedModel);
+    }
+
+    if (text.trim().length === 0) {
+      throw new AiUpstreamError('AI provider returned an empty response', {
+        code: 'empty_response',
+        retryable: true,
+        model: servedModel,
+      });
+    }
+
+    return { text, reasoning: reasoning || undefined, usage, model: servedModel };
+  } finally {
+    clearTimeout(timer);
+    handlers.signal?.removeEventListener('abort', onAbort);
+  }
 }
 
 async function withRetries(
@@ -343,6 +393,7 @@ async function withRetries(
   settings: AiRetrySettings,
   runtime: StreamChatRuntime,
   isFallback: boolean,
+  timeoutMs: number,
 ): Promise<AttemptResult> {
   const sleep = runtime.sleep ?? defaultSleep;
   const random = runtime.random ?? Math.random;
@@ -351,7 +402,7 @@ async function withRetries(
 
   for (let attempt = 0; attempt <= settings.maxRetries; attempt += 1) {
     try {
-      return await runAttempt(target, messages, handlers, state);
+      return await runAttempt(target, messages, handlers, state, timeoutMs);
     } catch (error) {
       lastError = error;
       if (isAbort(error)) throw error;
@@ -401,6 +452,7 @@ export async function streamChat(
   const resolved = resolveModel(role);
   const settings = runtime.settings ?? aiConfig.retry;
   const logger = runtime.logger ?? defaultLogger;
+  const timeoutMs = runtime.timeoutMs ?? aiConfig.requestTimeoutMs;
   const state: AttemptState = { delivered: false };
   const primary: AttemptTarget = {
     provider: resolved.provider,
@@ -410,7 +462,17 @@ export async function streamChat(
   };
 
   try {
-    const result = await withRetries(role, primary, messages, handlers, state, settings, runtime, false);
+    const result = await withRetries(
+      role,
+      primary,
+      messages,
+      handlers,
+      state,
+      settings,
+      runtime,
+      false,
+      timeoutMs,
+    );
     return {
       text: result.text,
       reasoning: result.reasoning,
@@ -421,9 +483,13 @@ export async function streamChat(
   } catch (error) {
     if (isAbort(error) || state.delivered) throw error;
 
-    const transient = error instanceof AiUpstreamError && error.retryable;
+    // Fall back on transient provider failures and on 404 (a free model being
+    // retired or temporarily unserved), while keeping 404 non-retryable so the
+    // same model is never retried with backoff.
+    const eligible =
+      error instanceof AiUpstreamError && (error.retryable || error.status === 404);
     const fallback = resolved.fallback;
-    if (!fallback || fallback.id === resolved.id || !transient) throw error;
+    if (!fallback || fallback.id === resolved.id || !eligible) throw error;
 
     logger('fallback', {
       role,
@@ -447,6 +513,7 @@ export async function streamChat(
       settings,
       runtime,
       true,
+      timeoutMs,
     );
     return {
       text: result.text,

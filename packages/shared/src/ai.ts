@@ -49,6 +49,7 @@ export const AiStreamErrorCodeSchema = z.enum([
   'provider_error',
   'network_error',
   'stream_interrupted',
+  'empty_response',
   'config_error',
   'bad_request',
   'unknown',
