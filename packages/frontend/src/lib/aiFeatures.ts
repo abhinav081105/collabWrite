@@ -6,11 +6,8 @@ import {
   AiRewriteResponseSchema,
   AiVoiceRequestSchema,
   AiVoiceResponseSchema,
-  type AiCompleteRequest,
   type AiCompleteResponse,
-  type AiRewriteRequest,
   type AiRewriteResponse,
-  type AiVoiceRequest,
   type AiVoiceResponse,
 } from '@collabwrite/shared';
 
@@ -38,7 +35,7 @@ async function postAiJson<T>(
 
 export function requestRewrite(
   apiUrl: string,
-  input: AiRewriteRequest,
+  input: z.input<typeof AiRewriteRequestSchema>,
   signal?: AbortSignal,
 ): Promise<AiRewriteResponse> {
   return postAiJson(apiUrl, '/ai/rewrite', AiRewriteRequestSchema.parse(input), AiRewriteResponseSchema, signal);
@@ -46,7 +43,7 @@ export function requestRewrite(
 
 export function requestComplete(
   apiUrl: string,
-  input: AiCompleteRequest,
+  input: z.input<typeof AiCompleteRequestSchema>,
   signal?: AbortSignal,
 ): Promise<AiCompleteResponse> {
   return postAiJson(apiUrl, '/ai/complete', AiCompleteRequestSchema.parse(input), AiCompleteResponseSchema, signal);
@@ -54,7 +51,7 @@ export function requestComplete(
 
 export function requestVoice(
   apiUrl: string,
-  input: AiVoiceRequest,
+  input: z.input<typeof AiVoiceRequestSchema>,
   signal?: AbortSignal,
 ): Promise<AiVoiceResponse> {
   return postAiJson(apiUrl, '/ai/voice', AiVoiceRequestSchema.parse(input), AiVoiceResponseSchema, signal);
