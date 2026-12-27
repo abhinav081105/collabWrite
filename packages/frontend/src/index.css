@@ -479,6 +479,34 @@ body {
   border-bottom-color: rgba(148, 163, 184, 0.5);
 }
 
+/* Inline AI grammar and style suggestions (decorations only until accepted) */
+.cw-ai-suggestion {
+  background: rgba(99, 102, 241, 0.1);
+  border-bottom: 2px wavy rgba(79, 70, 229, 0.65);
+  cursor: pointer;
+}
+
+.cw-ai-suggestion--spelling,
+.cw-ai-suggestion--grammar {
+  border-bottom-color: rgba(225, 29, 72, 0.7);
+}
+
+.cw-ai-suggestion--active {
+  background: rgba(99, 102, 241, 0.24);
+}
+
+/* Grey inline ghost completion: Tab accepts, Escape dismisses */
+.cw-ai-ghost {
+  color: #94a3b8;
+  pointer-events: none;
+  user-select: none;
+  font-style: italic;
+}
+
+.cw-ai-preview p {
+  margin: 0.25em 0;
+}
+
 .cw-comment-rail {
   display: flex;
   flex-direction: column;

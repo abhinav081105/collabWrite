@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { AlertTriangle } from 'lucide-react';
-import { roleAtLeast, type CommentAnchor, type DocumentAccessLevel } from '@collabwrite/shared';
+import {
+  roleAtLeast,
+  type AiRewriteAction,
+  type CommentAnchor,
+  type DocumentAccessLevel,
+} from '@collabwrite/shared';
 import { buildEditorExtensions } from '../editor/extensions';
 import {
   useAwarenessUsers,
@@ -13,6 +18,7 @@ import {
 } from '../editor/useCollaboration';
 import type { Collaborator } from '../lib/identity';
 import { commentAnchorFromSelection } from '../lib/comments';
+import { captureTarget, type ProposalTarget } from '../lib/proposal';
 import { rememberDocument } from '../lib/recentDocuments';
 import { createDocument } from '../lib/api';
 import { exportDocx } from '../lib/exportDocx';
@@ -31,6 +37,11 @@ import { SelectionBubbleMenu } from './SelectionBubbleMenu';
 import { CommentMargin } from './CommentMargin';
 import { CommentsPanel } from './CommentsPanel';
 import { AiPanel } from './AiPanel';
+import { AiSuggestionPopover } from './AiSuggestionPopover';
+import { AiQuickActionPopover } from './AiQuickActionPopover';
+import { VoiceAssistant } from './VoiceAssistant';
+import { useAiSuggestions } from '../hooks/useAiSuggestions';
+import { useAiGhost, type AiGhostActions } from '../hooks/useAiGhost';
 import { ShareDialog } from './ShareDialog';
 
 export interface DocumentViewProps {
@@ -73,10 +84,23 @@ export function DocumentView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [draftAnchor, setDraftAnchor] = useState<CommentAnchor | null>(null);
+  const [aiSuggestionsEnabled, setAiSuggestionsEnabled] = useState(aiEnabled);
+  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [quickAction, setQuickAction] = useState<{
+    action: AiRewriteAction;
+    target: ProposalTarget;
+  } | null>(null);
+  const [aiInitialInstruction, setAiInitialInstruction] = useState('');
+  const [aiPanelKey, setAiPanelKey] = useState(0);
+  const ghostActionsRef = useRef<AiGhostActions | null>(null);
 
   const editor = useEditor({
     extensions: buildEditorExtensions({
       collaboration: { document: provider.document, provider, user },
+      aiSuggestionsOnSelect: setActiveSuggestionId,
+      aiGhostOnAccept: () => ghostActionsRef.current?.accept(),
+      aiGhostOnDismiss: () => ghostActionsRef.current?.dismiss(),
     }),
     editable: canEdit,
     editorProps: {
@@ -97,6 +121,20 @@ export function DocumentView({
   const saveStatus = useSaveStatus(provider);
   const users = useAwarenessUsers(provider);
   const stats = useDocStats(editor);
+  const aiSuggestions = useAiSuggestions({
+    editor,
+    apiUrl,
+    enabled: aiSuggestionsEnabled && aiEnabled && canEdit,
+    activeId: activeSuggestionId,
+    onActiveIdChange: setActiveSuggestionId,
+  });
+  const aiGhost = useAiGhost({
+    editor,
+    apiUrl,
+    enabled: aiSuggestionsEnabled && aiEnabled && canEdit,
+    pause: aiSuggestions.loading,
+    actionsRef: ghostActionsRef,
+  });
 
   const view = useViewPreferences();
   const wideEnoughForRail = useMediaQuery('(min-width: 1180px)');
@@ -226,6 +264,26 @@ export function DocumentView({
     setAiOpen(true);
   }, []);
 
+  const startQuickAction = useCallback(
+    (action: AiRewriteAction) => {
+      if (!editor || editor.state.selection.empty) return;
+      const target = captureTarget(editor, 'replace');
+      if (!target.capturedText.trim()) return;
+      setVoiceOpen(false);
+      setQuickAction({ action, target });
+    },
+    [editor],
+  );
+
+  const runVoiceCommand = useCallback((instruction: string) => {
+    setAiInitialInstruction(instruction);
+    setAiPanelKey((value) => value + 1);
+    setAiOpen(true);
+    setCommentsOpen(false);
+  }, []);
+
+  const toggleVoice = useCallback(() => setVoiceOpen((open) => !open), []);
+
   const handleNewDocument = useCallback(() => {
     setActionError(null);
     createDocument(apiUrl, token)
@@ -293,6 +351,10 @@ export function DocumentView({
         canEdit={canEdit}
         aiEnabled={aiEnabled && canEdit}
         aiOpen={aiOpen}
+        aiSuggestionsEnabled={aiSuggestionsEnabled}
+        onToggleAiSuggestions={() => setAiSuggestionsEnabled((value) => !value)}
+        voiceOpen={voiceOpen}
+        onToggleVoice={toggleVoice}
         commentsOpen={commentsOpen}
         commentCount={openCommentCount}
         mode={view.preferences.mode}
@@ -377,7 +439,13 @@ export function DocumentView({
         )}
 
         {aiOpen && aiEnabled && canEdit && (
-          <AiPanel apiUrl={apiUrl} editor={editor} onClose={() => setAiOpen(false)} />
+          <AiPanel
+            key={aiPanelKey}
+            apiUrl={apiUrl}
+            editor={editor}
+            initialInstruction={aiInitialInstruction}
+            onClose={() => setAiOpen(false)}
+          />
         )}
       </div>
 
@@ -407,7 +475,36 @@ export function DocumentView({
         aiEnabled={aiEnabled}
         onAddComment={addCommentFromSelection}
         onAskAi={askAiFromSelection}
+        onQuickAction={startQuickAction}
       />
+
+      {editor && aiSuggestions.activeSuggestion && (
+        <AiSuggestionPopover
+          editor={editor}
+          suggestion={aiSuggestions.activeSuggestion}
+          onAccept={aiSuggestions.accept}
+          onDismiss={aiSuggestions.dismiss}
+        />
+      )}
+
+      {editor && quickAction && (
+        <AiQuickActionPopover
+          editor={editor}
+          apiUrl={apiUrl}
+          action={quickAction.action}
+          target={quickAction.target}
+          onClose={() => setQuickAction(null)}
+        />
+      )}
+
+      {editor && voiceOpen && aiEnabled && canEdit && (
+        <VoiceAssistant
+          editor={editor}
+          apiUrl={apiUrl}
+          onClose={() => setVoiceOpen(false)}
+          onRunCommand={runVoiceCommand}
+        />
+      )}
 
       {shareOpen && (
         <ShareDialog
@@ -426,7 +523,23 @@ export function DocumentView({
             <> · ~{estimatedPages} {estimatedPages === 1 ? 'page' : 'pages'}</>
           )}
         </span>
-        <span className="hidden sm:inline">
+        <span className="hidden items-center gap-2 sm:inline-flex">
+          {aiEnabled && canEdit && aiSuggestionsEnabled && (
+            <span
+              className="text-indigo-600"
+              title={aiSuggestions.error ?? 'Live AI grammar and style suggestions'}
+            >
+              {aiGhost.ghostText
+                ? 'Tab to accept AI completion · Esc to dismiss'
+                : aiSuggestions.loading
+                  ? 'AI checking…'
+                  : aiSuggestions.error
+                    ? 'AI suggestions unavailable'
+                    : aiSuggestions.suggestions.length > 0
+                      ? `${aiSuggestions.suggestions.length} AI suggestion${aiSuggestions.suggestions.length === 1 ? '' : 's'}`
+                      : 'AI grammar: clean'}
+            </span>
+          )}
           Editing as {user.name} · document #{documentId}
         </span>
       </footer>

@@ -45,10 +45,11 @@ export interface AiPanelProps {
   apiUrl: string;
   editor: Editor;
   onClose: () => void;
+  initialInstruction?: string;
 }
 
-export function AiPanel({ apiUrl, editor, onClose }: AiPanelProps) {
-  const [instruction, setInstruction] = useState('');
+export function AiPanel({ apiUrl, editor, onClose, initialInstruction = '' }: AiPanelProps) {
+  const [instruction, setInstruction] = useState(initialInstruction);
   const [role, setRole] = useState<AiChatRole>('writing');
   const [templateId, setTemplateId] = useState('');
   const templates = useSyncExternalStore(subscribeTemplates, listTemplates, listTemplates);

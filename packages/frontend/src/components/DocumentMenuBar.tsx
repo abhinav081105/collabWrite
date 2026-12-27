@@ -17,6 +17,7 @@ import {
   Hash,
   Highlighter,
   Image as ImageIcon,
+  Mic,
   IndentDecrease,
   IndentIncrease,
   Italic,
@@ -82,6 +83,8 @@ export interface DocumentMenuBarProps {
   canEdit: boolean;
   aiEnabled: boolean;
   aiOpen: boolean;
+  aiSuggestionsEnabled: boolean;
+  voiceOpen: boolean;
   commentsOpen: boolean;
   commentCount: number;
   mode: ViewMode;
@@ -94,6 +97,8 @@ export interface DocumentMenuBarProps {
   onOpenShare: () => void;
   onToggleComments: () => void;
   onToggleAi: () => void;
+  onToggleAiSuggestions: () => void;
+  onToggleVoice: () => void;
   onToggleOutline: () => void;
   onToggleRuler: () => void;
   onModeChange: (mode: ViewMode) => void;
@@ -110,6 +115,8 @@ export function DocumentMenuBar({
   canEdit,
   aiEnabled,
   aiOpen,
+  aiSuggestionsEnabled,
+  voiceOpen,
   commentsOpen,
   commentCount,
   mode,
@@ -122,6 +129,8 @@ export function DocumentMenuBar({
   onOpenShare,
   onToggleComments,
   onToggleAi,
+  onToggleAiSuggestions,
+  onToggleVoice,
   onToggleOutline,
   onToggleRuler,
   onModeChange,
@@ -351,6 +360,28 @@ export function DocumentMenuBar({
                 >
                   <Sparkles className={ICON} /> {aiOpen ? 'Hide' : 'Show'} AI assistant
                   {aiOpen && <CheckMark />}
+                </MenuItem>
+              )}
+              {aiEnabled && (
+                <MenuItem
+                  onSelect={() => {
+                    onToggleAiSuggestions();
+                    close();
+                  }}
+                >
+                  <Sparkles className={ICON} /> Live grammar suggestions
+                  {aiSuggestionsEnabled && <CheckMark />}
+                </MenuItem>
+              )}
+              {aiEnabled && (
+                <MenuItem
+                  onSelect={() => {
+                    onToggleVoice();
+                    close();
+                  }}
+                >
+                  <Mic className={ICON} /> Voice assistant
+                  {voiceOpen && <CheckMark />}
                 </MenuItem>
               )}
               <MenuSeparator />
@@ -614,6 +645,16 @@ export function DocumentMenuBar({
                   <Sparkles className={ICON} /> Ask AI assistant
                 </MenuItem>
               )}
+              {aiEnabled && (
+                <MenuItem
+                  onSelect={() => {
+                    onToggleVoice();
+                    close();
+                  }}
+                >
+                  <Mic className={ICON} /> Voice assistant
+                </MenuItem>
+              )}
               <MenuSeparator />
               <MenuItem
                 onSelect={() => {
@@ -651,6 +692,16 @@ export function DocumentMenuBar({
         </Dropdown>
 
         <div className="ml-auto flex items-center gap-0.5">
+          {aiEnabled && canEdit && (
+            <ToolbarButton
+              label={voiceOpen ? 'Close voice assistant' : 'Open voice assistant'}
+              active={voiceOpen}
+              pressed={voiceOpen}
+              onClick={onToggleVoice}
+            >
+              <Mic className={ICON} />
+            </ToolbarButton>
+          )}
           <ToolbarButton
             label={outlineOpen ? 'Hide document outline' : 'Show document outline'}
             active={outlineOpen}

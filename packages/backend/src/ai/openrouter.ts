@@ -1,4 +1,15 @@
-import type { AiChatMessage, AiChatRole, AiStreamErrorCode } from '@collabwrite/shared';
+import type { AiChatRole, AiStreamErrorCode } from '@collabwrite/shared';
+
+export interface OpenAIChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  /** Plain text, or OpenAI-compatible multimodal parts (e.g. `input_audio`). */
+  content:
+    | string
+    | Array<
+        | { type: 'text'; text: string }
+        | { type: 'input_audio'; input_audio: { data: string; format: string } }
+      >;
+}
 import { aiConfig, type AiModelConfig, type AiProvider, type AiRetrySettings } from '../config/env.js';
 
 export interface StreamChatHandlers {
@@ -15,6 +26,10 @@ export interface StreamChatRuntime {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   random?: () => number;
   logger?: AiLogger;
+  /** Disable reasoning tokens for low-latency structured calls (OpenRouter only). */
+  reasoning?: boolean;
+  /** Cap generated tokens for short responses such as ghost completions. */
+  maxTokens?: number;
 }
 
 export interface StreamChatResult {
@@ -183,23 +198,34 @@ interface AttemptTarget {
   baseUrl: string;
 }
 
-function buildRequestBody(target: AttemptTarget, messages: AiChatMessage[]): Record<string, unknown> {
+function buildRequestBody(
+  target: AttemptTarget,
+  messages: OpenAIChatMessage[],
+  reasoning = true,
+  maxTokens?: number,
+): Record<string, unknown> {
   if (target.provider === 'nvidia') {
-    const { thinking, maxTokens, temperature, topP, seed } = aiConfig.nvidia;
+    const { thinking, maxTokens: defaultMaxTokens, temperature, topP, seed } = aiConfig.nvidia;
     return {
       model: target.id,
       messages,
       stream: true,
       temperature,
       top_p: topP,
-      max_tokens: maxTokens,
+      max_tokens: maxTokens ?? defaultMaxTokens,
       seed,
       parallel_tool_calls: true,
       ...(thinking ? { chat_template_kwargs: { enable_thinking: true } } : {}),
     };
   }
 
-  return { model: target.id, messages, stream: true, reasoning: { enabled: true } };
+  return {
+    model: target.id,
+    messages,
+    stream: true,
+    reasoning: { enabled: reasoning },
+    ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
+  };
 }
 
 function buildHeaders(target: AttemptTarget): Record<string, string> {
@@ -238,10 +264,12 @@ interface ChatCompletionChunk {
 
 async function runAttempt(
   target: AttemptTarget,
-  messages: AiChatMessage[],
+  messages: OpenAIChatMessage[],
   handlers: StreamChatHandlers,
   state: AttemptState,
   timeoutMs: number,
+  enableReasoning: boolean,
+  maxTokens: number | undefined,
 ): Promise<AttemptResult> {
   const attemptController = new AbortController();
   const onAbort = (): void => attemptController.abort();
@@ -270,7 +298,7 @@ async function runAttempt(
       response = await fetch(`${target.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: buildHeaders(target),
-        body: JSON.stringify(buildRequestBody(target, messages)),
+        body: JSON.stringify(buildRequestBody(target, messages, enableReasoning, maxTokens)),
         signal: attemptController.signal,
       });
     } catch (error) {
@@ -387,13 +415,15 @@ async function runAttempt(
 async function withRetries(
   role: AiChatRole,
   target: AttemptTarget,
-  messages: AiChatMessage[],
+  messages: OpenAIChatMessage[],
   handlers: StreamChatHandlers,
   state: AttemptState,
   settings: AiRetrySettings,
   runtime: StreamChatRuntime,
   isFallback: boolean,
   timeoutMs: number,
+  reasoning: boolean,
+  maxTokens: number | undefined,
 ): Promise<AttemptResult> {
   const sleep = runtime.sleep ?? defaultSleep;
   const random = runtime.random ?? Math.random;
@@ -402,7 +432,7 @@ async function withRetries(
 
   for (let attempt = 0; attempt <= settings.maxRetries; attempt += 1) {
     try {
-      return await runAttempt(target, messages, handlers, state, timeoutMs);
+      return await runAttempt(target, messages, handlers, state, timeoutMs, reasoning, maxTokens);
     } catch (error) {
       lastError = error;
       if (isAbort(error)) throw error;
@@ -445,7 +475,7 @@ async function withRetries(
  */
 export async function streamChat(
   role: AiChatRole,
-  messages: AiChatMessage[],
+  messages: OpenAIChatMessage[],
   handlers: StreamChatHandlers,
   runtime: StreamChatRuntime = {},
 ): Promise<StreamChatResult> {
@@ -453,6 +483,8 @@ export async function streamChat(
   const settings = runtime.settings ?? aiConfig.retry;
   const logger = runtime.logger ?? defaultLogger;
   const timeoutMs = runtime.timeoutMs ?? aiConfig.requestTimeoutMs;
+  const reasoning = runtime.reasoning !== false;
+  const maxTokens = runtime.maxTokens;
   const state: AttemptState = { delivered: false };
   const primary: AttemptTarget = {
     provider: resolved.provider,
@@ -472,6 +504,8 @@ export async function streamChat(
       runtime,
       false,
       timeoutMs,
+      reasoning,
+      maxTokens,
     );
     return {
       text: result.text,
@@ -514,6 +548,8 @@ export async function streamChat(
       runtime,
       true,
       timeoutMs,
+      reasoning,
+      maxTokens,
     );
     return {
       text: result.text,

@@ -17,18 +17,18 @@ export type ModelConfig = z.infer<typeof ModelConfigSchema>;
  */
 export const DEFAULT_MODELS: Record<AiRole, ModelConfig> = {
   research: {
-    id: 'nvidia/nemotron-3-ultra-550b-a55b:free',
-    label: 'Nemotron 3 Ultra (research)',
+    id: 'nvidia/nemotron-3.5-super-vl:free',
+    label: 'Nemotron 3.5 Super VL (research)',
     role: 'research',
   },
   writing: {
-    id: 'google/gemma-4-31b-it:free',
-    label: 'Gemma 4 31B (writing)',
+    id: 'nvidia/nemotron-3.5-super-vl:free',
+    label: 'Nemotron 3.5 Super VL (writing)',
     role: 'writing',
   },
   'quick-edit': {
-    id: 'google/gemma-4-26b-a4b-it:free',
-    label: 'Gemma 4 26B A4B (quick edit)',
+    id: 'nvidia/nemotron-3.5-super-vl:free',
+    label: 'Nemotron 3.5 Super VL (quick edit)',
     role: 'quick-edit',
   },
 };

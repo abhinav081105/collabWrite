@@ -39,33 +39,33 @@ const EnvSchema = z.object({
   AI_PROVIDER_WRITING: AiProviderSchema.optional(),
   AI_PROVIDER_QUICK_EDIT: AiProviderSchema.optional(),
   AI_PROVIDER_NOTE: AiProviderSchema.optional(),
+  AI_PROVIDER_VOICE: AiProviderSchema.optional(),
 
   OPENROUTER_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
   // OpenRouter's free model catalog changes often; these defaults were verified
   // against the live streaming API for all four roles. Override via environment
   // when a different model or paid key is available.
-  AI_MODEL_RESEARCH: z
+  AI_MODEL_RESEARCH: z.string().min(1).default('nvidia/nemotron-3.5-super-vl:free'),
+  AI_MODEL_WRITING: z.string().min(1).default('nvidia/nemotron-3.5-super-vl:free'),
+  // Quick edits, inline suggestions, and ghost completions use the faster model.
+  AI_MODEL_QUICK_EDIT: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
+  AI_MODEL_NOTE: z.string().min(1).default('nvidia/nemotron-3.5-super-vl:free'),
+  AI_MODEL_VOICE: z
     .string()
     .min(1)
     .default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
-  AI_MODEL_WRITING: z
-    .string()
-    .min(1)
-    .default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
-  AI_MODEL_QUICK_EDIT: z
-    .string()
-    .min(1)
-    .default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
-  AI_MODEL_NOTE: z.string().min(1).default('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'),
   AI_MODEL_RESEARCH_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
   AI_MODEL_WRITING_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
   AI_MODEL_QUICK_EDIT_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
   AI_MODEL_NOTE_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
+  AI_MODEL_VOICE_FALLBACK: z.string().min(1).default('nvidia/nemotron-3.5-lightning:free'),
 
   AI_KEY_RESEARCH: z.string().optional(),
   AI_KEY_WRITING: z.string().optional(),
   AI_KEY_QUICK_EDIT: z.string().optional(),
   AI_KEY_NOTE: z.string().optional(),
+  AI_KEY_VOICE: z.string().optional(),
+  AI_KEY_VOICE_FALLBACK: z.string().optional(),
   AI_KEY_RESEARCH_FALLBACK: z.string().optional(),
   AI_KEY_WRITING_FALLBACK: z.string().optional(),
   AI_KEY_QUICK_EDIT_FALLBACK: z.string().optional(),
@@ -140,6 +140,7 @@ export const aiConfig = {
     writing: env.AI_PROVIDER_WRITING ?? env.AI_PROVIDER,
     'quick-edit': env.AI_PROVIDER_QUICK_EDIT ?? env.AI_PROVIDER,
     note: env.AI_PROVIDER_NOTE ?? env.AI_PROVIDER,
+    voice: env.AI_PROVIDER_VOICE ?? env.AI_PROVIDER,
   } satisfies Record<string, AiProvider>,
   nvidia: {
     baseUrl: env.NVIDIA_BASE_URL,
@@ -182,6 +183,14 @@ export const aiConfig = {
       fallback: {
         id: env.AI_MODEL_NOTE_FALLBACK,
         apiKey: env.AI_KEY_NOTE_FALLBACK ?? env.AI_KEY_NOTE ?? env.AI_KEY_WRITING,
+      },
+    },
+    voice: {
+      id: env.AI_MODEL_VOICE,
+      apiKey: env.AI_KEY_VOICE ?? env.AI_KEY_WRITING,
+      fallback: {
+        id: env.AI_MODEL_VOICE_FALLBACK,
+        apiKey: env.AI_KEY_VOICE_FALLBACK ?? env.AI_KEY_VOICE ?? env.AI_KEY_WRITING,
       },
     },
   } satisfies Record<string, AiModelConfig>,

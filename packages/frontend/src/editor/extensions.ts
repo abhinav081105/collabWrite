@@ -20,6 +20,8 @@ import { LineHeight } from './extensions/line-height';
 import { DocumentTitle, Subtitle } from './extensions/title';
 import { PageBreak } from './extensions/page-break';
 import { CommentAnchors } from './extensions/comment-anchors';
+import { AiSuggestions } from './extensions/ai-suggestions';
+import { AiGhost } from './extensions/ai-ghost';
 
 export interface EditorCollaboration {
   document: Y.Doc;
@@ -30,6 +32,9 @@ export interface EditorCollaboration {
 export interface BuildEditorExtensionsOptions {
   collaboration?: EditorCollaboration;
   placeholder?: string;
+  aiSuggestionsOnSelect?: (id: string) => void;
+  aiGhostOnAccept?: () => void;
+  aiGhostOnDismiss?: () => void;
 }
 
 const BLOCK_TYPES = ['paragraph', 'heading', 'documentTitle', 'subtitle'];
@@ -59,6 +64,11 @@ export function buildEditorExtensions(options: BuildEditorExtensionsOptions = {}
     Subtitle,
     PageBreak,
     CommentAnchors,
+    AiSuggestions.configure({ onSelect: options.aiSuggestionsOnSelect }),
+    AiGhost.configure({
+      onAccept: options.aiGhostOnAccept,
+      onDismiss: options.aiGhostOnDismiss,
+    }),
     Indent,
     ParagraphSpacing,
     LineHeight,

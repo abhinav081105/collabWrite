@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
+import type { AiRewriteAction } from '@collabwrite/shared';
 import {
   Bold,
   Check,
+  ChevronDown,
   Highlighter,
   Italic,
   Link2,
@@ -13,6 +15,14 @@ import {
   Strikethrough,
   Underline,
 } from 'lucide-react';
+
+const QUICK_ACTIONS: Array<{ action: AiRewriteAction; label: string }> = [
+  { action: 'fix-grammar', label: 'Fix grammar' },
+  { action: 'improve-clarity', label: 'Improve clarity' },
+  { action: 'shorten', label: 'Make shorter' },
+  { action: 'format', label: 'Format selection' },
+  { action: 'expand', label: 'Expand slightly' },
+];
 
 const HIGHLIGHT_COLOR = '#fef08a';
 
@@ -57,6 +67,7 @@ export interface SelectionBubbleMenuProps {
   aiEnabled: boolean;
   onAddComment: () => void;
   onAskAi: () => void;
+  onQuickAction: (action: AiRewriteAction) => void;
 }
 
 export function SelectionBubbleMenu({
@@ -66,6 +77,7 @@ export function SelectionBubbleMenu({
   aiEnabled,
   onAddComment,
   onAskAi,
+  onQuickAction,
 }: SelectionBubbleMenuProps) {
   const state = useEditorState({
     editor,
@@ -81,6 +93,7 @@ export function SelectionBubbleMenu({
 
   const [linkMode, setLinkMode] = useState(false);
   const [href, setHref] = useState('');
+  const [actionsOpen, setActionsOpen] = useState(false);
 
   const closeLink = () => {
     setLinkMode(false);
@@ -199,9 +212,42 @@ export function SelectionBubbleMenu({
       )}
 
       {canEdit && aiEnabled && (
-        <BubbleButton label="Ask AI about this selection" onClick={onAskAi}>
-          <Sparkles className="h-4 w-4 text-indigo-600" />
-        </BubbleButton>
+        <>
+          <BubbleButton label="Ask AI about this selection" onClick={onAskAi}>
+            <Sparkles className="h-4 w-4 text-indigo-600" />
+          </BubbleButton>
+          <div className="relative">
+            <BubbleButton
+              label="AI quick actions"
+              active={actionsOpen}
+              onClick={() => setActionsOpen((open) => !open)}
+            >
+              <ChevronDown className="h-3.5 w-3.5 text-indigo-600" />
+            </BubbleButton>
+            {actionsOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-50 mt-1 w-44 rounded-md border border-slate-200 bg-white py-1 shadow-lg"
+              >
+                {QUICK_ACTIONS.map((item) => (
+                  <button
+                    key={item.action}
+                    type="button"
+                    role="menuitem"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setActionsOpen(false);
+                      onQuickAction(item.action);
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    <Sparkles className="h-3 w-3 text-indigo-500" /> {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
       )}
     </BubbleMenu>
   );
