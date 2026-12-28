@@ -92,5 +92,18 @@ export function createStorageFromEnv(env: {
     );
     return null;
   }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    console.warn('[storage] UPSTASH_REDIS_REST_URL is not a valid URL; using local files.');
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    console.warn(
+      '[storage] UPSTASH_REDIS_REST_URL must be the https:// REST URL from Upstash; using local files.',
+    );
+    return null;
+  }
   return createUpstashStorage({ url, token });
 }

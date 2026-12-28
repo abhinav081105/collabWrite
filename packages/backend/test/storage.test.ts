@@ -5,6 +5,7 @@ import { createUserStore } from '../src/store/user-store.js';
 import { createDocumentRegistry } from '../src/store/document-registry.js';
 import { createCommentStore } from '../src/store/comment-store.js';
 import { createRemoteDocumentStore } from '../src/collaboration/persistence.js';
+import { loadEnv } from '../src/config/env.js';
 
 function memoryStorage(): JsonStorage & { values: Map<string, string> } {
   const values = new Map<string, string>();
@@ -71,6 +72,49 @@ describe('Upstash storage', () => {
     expect(createStorageFromEnv({ UPSTASH_REDIS_REST_URL: 'https://example.upstash.io' })).toBeNull();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('treats blank env values as unset when loading configuration', () => {
+    const env = loadEnv({
+      UPSTASH_REDIS_REST_URL: '',
+      UPSTASH_REDIS_REST_TOKEN: '   ',
+      AI_KEY_WRITING: '',
+      AUTH_SECRET: '',
+      PORT: '',
+    });
+    expect(env.UPSTASH_REDIS_REST_URL).toBeUndefined();
+    expect(env.UPSTASH_REDIS_REST_TOKEN).toBeUndefined();
+    expect(env.AI_KEY_WRITING).toBeUndefined();
+    expect(env.AUTH_SECRET).toBeUndefined();
+    expect(env.PORT).toBe(3001);
+    expect(createStorageFromEnv(env)).toBeNull();
+  });
+
+  it('falls back to local storage when the Upstash URL is malformed', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(
+      createStorageFromEnv({
+        UPSTASH_REDIS_REST_URL: 'not-a-url',
+        UPSTASH_REDIS_REST_TOKEN: 'token',
+      }),
+    ).toBeNull();
+    expect(
+      createStorageFromEnv({
+        UPSTASH_REDIS_REST_URL: 'redis://example.upstash.io',
+        UPSTASH_REDIS_REST_TOKEN: 'token',
+      }),
+    ).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it('trims surrounding whitespace from env values', () => {
+    const env = loadEnv({
+      UPSTASH_REDIS_REST_URL: '  https://example.upstash.io  ',
+      UPSTASH_REDIS_REST_TOKEN: ' token ',
+    });
+    expect(env.UPSTASH_REDIS_REST_URL).toBe('https://example.upstash.io');
+    expect(env.UPSTASH_REDIS_REST_TOKEN).toBe('token');
   });
 });
 

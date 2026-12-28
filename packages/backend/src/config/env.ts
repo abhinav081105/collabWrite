@@ -34,8 +34,10 @@ const EnvSchema = z.object({
    * documents, comments, and collaboration snapshots are persisted remotely so
    * they survive restarts/redeploys on hosts with ephemeral filesystems.
    */
-  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
-  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+  // Kept as plain strings here so a misplaced/invalid value falls back to local
+  // storage with a warning instead of crashing the server at startup.
+  UPSTASH_REDIS_REST_URL: z.string().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
   AI_ENABLED: booleanFromString,
 
   AUTH_SECRET: z.string().min(16).optional(),
@@ -97,8 +99,23 @@ const EnvSchema = z.object({
 
 export type Env = z.infer<typeof EnvSchema>;
 
+/**
+ * Hosting dashboards often pass unset secrets as empty strings (for example a
+ * `sync: false` blueprint variable left blank). Treat blank values as unset so
+ * defaults apply and optional variables do not fail validation at startup.
+ */
+function sanitizeSource(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const cleaned: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value !== 'string') continue;
+    const trimmed = value.trim();
+    if (trimmed.length > 0) cleaned[key] = trimmed;
+  }
+  return cleaned;
+}
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  return EnvSchema.parse(source);
+  return EnvSchema.parse(sanitizeSource(source));
 }
 
 export const env = loadEnv();
