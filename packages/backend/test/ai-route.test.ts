@@ -151,4 +151,41 @@ describe('POST /ai/stream', () => {
     });
     expect(response.status).toBe(400);
   });
+
+  it('grounds time-sensitive requests with live search results', async () => {
+    let chatBody: { messages?: Array<{ role: string; content: string }> } | undefined;
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('news.google.com') || url.includes('bing.com/search') || url.includes('bing.com/news')) {
+        return new Response(
+          '<rss><channel><item><title>Live 2026 update</title>' +
+            '<link>https://news.example.com/live</link>' +
+            '<description>Fresh details from the event.</description></item></channel></rss>',
+          { status: 200 },
+        );
+      }
+      chatBody = JSON.parse(String(init?.body)) as typeof chatBody;
+      return sseBody(contentFrames('Grounded answer with [source](https://news.example.com/live).', PRIMARY_MODEL));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await realFetch(`${baseUrl}/ai/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        role: 'writing',
+        messages: [{ role: 'user', content: 'What are the latest 2026 event updates?' }],
+      }),
+    });
+    const events = parseEvents(await response.text());
+
+    expect(response.status).toBe(200);
+    expect(events.at(-1)).toMatchObject({ type: 'done' });
+    const systemContents = (chatBody?.messages ?? [])
+      .filter((message) => message.role === 'system')
+      .map((message) => message.content)
+      .join('\n');
+    expect(systemContents).toContain('https://news.example.com/live');
+    expect(systemContents).toContain('Fresh details from the event.');
+  });
 });

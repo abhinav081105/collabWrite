@@ -19,6 +19,7 @@ import {
 } from '../ai/openrouter.js';
 import { AiSuggestOutputError, generateSuggestions } from '../ai/suggest.js';
 import { completeText, rewriteText, transcribeVoice } from '../ai/actions.js';
+import { groundChatMessages } from '../ai/websearch.js';
 
 function respondStructuredAiError(res: Response, error: unknown): void {
   if (error instanceof AiConfigError) {
@@ -94,11 +95,21 @@ export function createAiRouter(): Router {
     res.on('close', onClose);
 
     try {
-      const result = await streamChat(parsed.data.role, parsed.data.messages, {
-        onDelta: (text) => send({ type: 'delta', text }),
-        onReasoning: (text) => send({ type: 'reasoning', text }),
+      const grounded = await groundChatMessages(parsed.data.role, parsed.data.messages, {
         signal: controller.signal,
       });
+      const result = await streamChat(
+        parsed.data.role,
+        grounded.messages,
+        {
+          onDelta: (text) => send({ type: 'delta', text }),
+          onReasoning: (text) => send({ type: 'reasoning', text }),
+          signal: controller.signal,
+        },
+        // Grounded, time-sensitive requests should answer quickly from the live
+        // results instead of spending the request timeout on hidden reasoning.
+        grounded.searched ? { reasoning: false } : {},
+      );
       send({ type: 'done', text: result.text, model: result.model, fallback: result.fallback });
     } catch (error) {
       if (!controller.signal.aborted) send(toErrorEvent(error));
