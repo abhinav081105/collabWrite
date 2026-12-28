@@ -19,6 +19,8 @@ export interface WebSearchOptions {
   maxResults?: number;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** BCP-47 style market tag, e.g. `en-IN` (default) or `en-US`. */
+  locale?: string;
 }
 
 export interface GroundChatOptions extends WebSearchOptions {
@@ -35,6 +37,20 @@ export interface GroundChatResult {
 const USER_AGENT =
   'Mozilla/5.0 (compatible; CollabWrite/1.0; +https://github.com/abhinav081105/collabWrite)';
 const DEFAULT_TIMEOUT_MS = 6000;
+const DEFAULT_LOCALE = 'en-IN';
+
+interface SearchLocale {
+  language: string;
+  region: string;
+  market: string;
+}
+
+function resolveLocale(locale = DEFAULT_LOCALE): SearchLocale {
+  const match = locale.trim().match(/^([a-zA-Z]{2,3})(?:[-_]([a-zA-Z]{2}|\d{3}))?$/);
+  const language = (match?.[1] ?? 'en').toLowerCase();
+  const region = (match?.[2] ?? 'IN').toUpperCase();
+  return { language, region, market: `${language}-${region}` };
+}
 
 // Questions about current events, schedules, releases, prices, etc. need live
 // data. Keep this conservative enough that ordinary writing requests do not
@@ -266,8 +282,9 @@ async function searchBing(
   fetchImpl: typeof fetch,
   signal: AbortSignal | undefined,
   timeoutMs: number,
+  locale: SearchLocale,
 ): Promise<WebSearchResult[]> {
-  const url = `https://www.bing.com/search?format=rss&count=${limit}&q=${encodeURIComponent(query)}`;
+  const url = `https://www.bing.com/search?format=rss&count=${limit}&mkt=${locale.market}&setlang=${locale.market}&cc=${locale.region}&q=${encodeURIComponent(query)}`;
   const response = await fetchWithTimeout(fetchImpl, url, signal, timeoutMs);
   return parseRssResults(await response.text(), limit);
 }
@@ -278,8 +295,10 @@ async function searchGoogleNews(
   fetchImpl: typeof fetch,
   signal: AbortSignal | undefined,
   timeoutMs: number,
+  locale: SearchLocale,
 ): Promise<WebSearchResult[]> {
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+  const ceid = `${locale.region}:${locale.language}`;
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${locale.market}&gl=${locale.region}&ceid=${ceid}`;
   const response = await fetchWithTimeout(fetchImpl, url, signal, timeoutMs);
   return parseRssResults(await response.text(), limit);
 }
@@ -290,8 +309,9 @@ async function searchBingNews(
   fetchImpl: typeof fetch,
   signal: AbortSignal | undefined,
   timeoutMs: number,
+  locale: SearchLocale,
 ): Promise<WebSearchResult[]> {
-  const url = `https://www.bing.com/news/search?format=rss&setlang=en-US&cc=US&q=${encodeURIComponent(query)}`;
+  const url = `https://www.bing.com/news/search?format=rss&mkt=${locale.market}&setlang=${locale.market}&cc=${locale.region}&q=${encodeURIComponent(query)}`;
   const response = await fetchWithTimeout(fetchImpl, url, signal, timeoutMs);
   return parseRssResults(await response.text(), limit);
 }
@@ -321,14 +341,15 @@ export async function searchWeb(query: string, options: WebSearchOptions = {}): 
   const limit = Math.max(1, Math.min(options.maxResults ?? 5, 10));
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const locale = resolveLocale(options.locale);
   const providers: string[] = [];
 
   // Prefer fresh news results (Bing News snippets are the richest), then fill
   // with general web results.
   const [bingNews, googleNews, web] = await Promise.allSettled([
-    searchBingNews(query, Math.min(limit, 5), fetchImpl, options.signal, timeoutMs),
-    searchGoogleNews(query, Math.min(limit, 4), fetchImpl, options.signal, timeoutMs),
-    searchBing(query, limit, fetchImpl, options.signal, timeoutMs),
+    searchBingNews(query, Math.min(limit, 5), fetchImpl, options.signal, timeoutMs, locale),
+    searchGoogleNews(query, Math.min(limit, 4), fetchImpl, options.signal, timeoutMs, locale),
+    searchBing(query, limit, fetchImpl, options.signal, timeoutMs, locale),
   ]);
 
   const combined: WebSearchResult[] = [];

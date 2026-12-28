@@ -115,6 +115,22 @@ describe('searchWeb', () => {
     expect(result.results).toEqual([]);
     expect(result.providers).toEqual([]);
   });
+
+  it('defaults searches to the India market and allows overriding the locale', async () => {
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+      calls.push(String(input));
+      return new Response(rss([]), { status: 200 });
+    });
+
+    await searchWeb('2026 events', { fetchImpl: fetchImpl as typeof fetch });
+    expect(calls.some((url) => url.includes('news.google.com') && url.includes('hl=en-IN') && url.includes('gl=IN') && url.includes('ceid=IN:en'))).toBe(true);
+    expect(calls.some((url) => url.includes('bing.com/news') && url.includes('mkt=en-IN') && url.includes('cc=IN'))).toBe(true);
+
+    calls.length = 0;
+    await searchWeb('2026 events', { fetchImpl: fetchImpl as typeof fetch, locale: 'en-US' });
+    expect(calls.some((url) => url.includes('news.google.com') && url.includes('hl=en-US') && url.includes('gl=US') && url.includes('ceid=US:en'))).toBe(true);
+  });
 });
 
 describe('groundChatMessages', () => {
