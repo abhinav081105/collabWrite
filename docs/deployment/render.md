@@ -161,11 +161,20 @@ application; the service reads it from the environment.
   `vite.config.ts` forces a production build. Make sure `NODE_ENV=production`
   is set for the service, then redeploy with **Clear build cache & deploy**.
   The built bundle should be ~1.7 MB, not ~1.9 MB.
-- **`Cannot GET /`** — the API is running but `packages/frontend/dist/index.html`
-  is missing. Confirm the build command is
-  `npm ci --include=dev && npm run build` (the root build compiles shared,
-  backend, and frontend). The startup log should say
-  `[api] serving the frontend from .../packages/frontend/dist`.
+- **`Cannot GET /` or 404 on `/`** — only `/health` and API routes respond.
+  The backend is running without serving the built frontend. Check:
+  1. The build command is `npm ci --include=dev && npm run build` (the root
+     build compiles shared, backend, and frontend; `packages/frontend/dist/index.html`
+     must exist at runtime).
+  2. `NODE_ENV=production` and `SERVE_FRONTEND=true` are set on the service.
+     Do **not** copy your local `.env` verbatim into Render: it contains
+     `NODE_ENV=development`, `PORT=3001`, `COLLAB_PORT=1234`, and
+     `COLLAB_DATA_DIR=.collabwrite-data`, all of which are wrong for Render.
+     Set only the server-side keys (`AI_ENABLED`, `AI_KEY_WRITING`, optionally
+     `AI_KEY_VOICE`) in the dashboard; leave the rest to `render.yaml`.
+  3. The startup log says `[api] serving the frontend from .../packages/frontend/dist`.
+     If it says `frontend build not found`, the frontend build step did not run
+     or failed.
 - **Build runs out of memory on the free plan.** Vite plus TypeScript can be
   tight in 512 MB. Upgrade the plan to `1c-2g`, or build the frontend in a
   separate step/service.

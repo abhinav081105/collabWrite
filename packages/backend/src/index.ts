@@ -23,7 +23,11 @@ async function main(): Promise<void> {
   // Production deployments normally serve the built SPA from the same process
   // (single-service Render setup). `SERVE_FRONTEND` can force it on in other
   // environments, and a missing build is reported clearly in the logs.
-  const serveFrontendRequested = env.SERVE_FRONTEND || env.NODE_ENV === 'production';
+  // Render sets RENDER=true; treat that as production too so copying a local
+  // .env with NODE_ENV=development to the host cannot silently disable the UI.
+  const runningOnRender = process.env.RENDER === 'true';
+  const serveFrontendRequested =
+    env.SERVE_FRONTEND || env.NODE_ENV === 'production' || runningOnRender;
   const serveFrontend = serveFrontendRequested && existsSync(frontendIndex);
   if (serveFrontendRequested && !serveFrontend) {
     console.warn(`[api] frontend build not found at ${frontendIndex}; serving the API only.`);
