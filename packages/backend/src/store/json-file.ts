@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { JsonStorage } from './storage.js';
 
 export async function readJsonFile<T>(filePath: string, fallback: T): Promise<T> {
   try {
@@ -16,6 +17,30 @@ export async function writeJsonFile(filePath: string, value: unknown): Promise<v
   const temporary = `${filePath}.tmp`;
   await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
   await rename(temporary, filePath);
+}
+
+/** Reads a JSON document from remote storage when configured, else from disk. */
+export async function readJsonWithStorage<T>(
+  filePath: string,
+  fallback: T,
+  storage?: JsonStorage | null,
+): Promise<T> {
+  if (!storage) return readJsonFile(filePath, fallback);
+  const raw = await storage.read(path.basename(filePath));
+  return raw === null ? fallback : (JSON.parse(raw) as T);
+}
+
+/** Writes a JSON document to remote storage when configured, else to disk. */
+export async function writeJsonWithStorage(
+  filePath: string,
+  value: unknown,
+  storage?: JsonStorage | null,
+): Promise<void> {
+  if (!storage) {
+    await writeJsonFile(filePath, value);
+    return;
+  }
+  await storage.write(path.basename(filePath), `${JSON.stringify(value, null, 2)}\n`);
 }
 
 /**

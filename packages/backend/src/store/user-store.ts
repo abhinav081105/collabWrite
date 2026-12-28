@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { User } from '@collabwrite/shared';
-import { createTaskQueue, readJsonFile, writeJsonFile } from './json-file.js';
+import { createTaskQueue, readJsonWithStorage, writeJsonWithStorage } from './json-file.js';
+import type { JsonStorage } from './storage.js';
 
 export interface UserRecord extends User {
   passwordHash: string;
@@ -30,13 +31,15 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function createUserStore(dataDir: string): UserStore {
+export function createUserStore(dataDir: string, storage?: JsonStorage | null): UserStore {
   const file = path.join(dataDir, 'users.json');
   const enqueue = createTaskQueue();
   let cache: UsersFile | null = null;
 
   async function load(): Promise<UsersFile> {
-    if (!cache) cache = await readJsonFile<UsersFile>(file, { version: 1, users: [] });
+    if (!cache) {
+      cache = await readJsonWithStorage<UsersFile>(file, { version: 1, users: [] }, storage);
+    }
     return cache;
   }
 
@@ -65,7 +68,7 @@ export function createUserStore(dataDir: string): UserStore {
           passwordHash: input.passwordHash,
         };
         data.users.push(record);
-        await writeJsonFile(file, data);
+        await writeJsonWithStorage(file, data, storage);
         return record;
       });
     },

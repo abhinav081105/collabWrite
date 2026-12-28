@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import type { CommentReply, CommentThread } from '@collabwrite/shared';
-import { createTaskQueue, readJsonFile, writeJsonFile } from './json-file.js';
+import { createTaskQueue, readJsonWithStorage, writeJsonWithStorage } from './json-file.js';
+import type { JsonStorage } from './storage.js';
 
 interface CommentsFile {
   version: 1;
@@ -44,18 +45,24 @@ function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
 }
 
-export function createCommentStore(dataDir: string): CommentStore {
+export function createCommentStore(dataDir: string, storage?: JsonStorage | null): CommentStore {
   const file = path.join(dataDir, 'comments.json');
   const enqueue = createTaskQueue();
   let cache: CommentsFile | null = null;
 
   async function load(): Promise<CommentsFile> {
-    if (!cache) cache = await readJsonFile<CommentsFile>(file, { version: 1, threads: [] });
+    if (!cache) {
+      cache = await readJsonWithStorage<CommentsFile>(
+        file,
+        { version: 1, threads: [] },
+        storage,
+      );
+    }
     return cache;
   }
 
   async function persist(data: CommentsFile): Promise<void> {
-    await writeJsonFile(file, data);
+    await writeJsonWithStorage(file, data, storage);
   }
 
   function find(data: CommentsFile, documentId: string, threadId: string): CommentThread | undefined {

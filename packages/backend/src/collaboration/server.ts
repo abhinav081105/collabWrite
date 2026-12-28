@@ -3,12 +3,15 @@ import * as Y from 'yjs';
 import { roleAtLeast } from '@collabwrite/shared';
 import { verifySessionToken } from '../auth/token.js';
 import type { DocumentRegistry } from '../store/document-registry.js';
-import { createFileStore, type DocumentStore } from './persistence.js';
+import type { JsonStorage } from '../store/storage.js';
+import { createFileStore, createRemoteDocumentStore, type DocumentStore } from './persistence.js';
 
 export interface CollaborationServerOptions {
   port: number;
   /** Directory for document persistence. Omit to keep documents in memory only. */
   dataDir?: string;
+  /** Remote storage (e.g. Upstash Redis); takes precedence over `dataDir`. */
+  storage?: JsonStorage | null;
   debounce?: number;
   maxDebounce?: number;
   /**
@@ -24,7 +27,11 @@ export interface CollaborationServerOptions {
  * persisted to disk between sessions; otherwise they live in memory only.
  */
 export function createCollaborationServer(options: CollaborationServerOptions): Server {
-  const store: DocumentStore | null = options.dataDir ? createFileStore(options.dataDir) : null;
+  const store: DocumentStore | null = options.storage
+    ? createRemoteDocumentStore(options.storage)
+    : options.dataDir
+      ? createFileStore(options.dataDir)
+      : null;
   const registry = options.registry;
 
   return new Server({

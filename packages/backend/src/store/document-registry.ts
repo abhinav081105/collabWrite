@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { DEFAULT_DOCUMENT_TITLE, type DocumentAccessLevel, type DocumentRole } from '@collabwrite/shared';
-import { createTaskQueue, readJsonFile, writeJsonFile } from './json-file.js';
+import { createTaskQueue, readJsonWithStorage, writeJsonWithStorage } from './json-file.js';
+import type { JsonStorage } from './storage.js';
 
 export interface MemberRecord {
   userId: string;
@@ -51,18 +52,24 @@ export interface DocumentRegistry {
   resolveLinkRole(id: string, token: string): Promise<DocumentRole | null>;
 }
 
-export function createDocumentRegistry(dataDir: string): DocumentRegistry {
+export function createDocumentRegistry(dataDir: string, storage?: JsonStorage | null): DocumentRegistry {
   const file = path.join(dataDir, 'documents.json');
   const enqueue = createTaskQueue();
   let cache: DocumentsFile | null = null;
 
   async function load(): Promise<DocumentsFile> {
-    if (!cache) cache = await readJsonFile<DocumentsFile>(file, { version: 1, documents: [] });
+    if (!cache) {
+      cache = await readJsonWithStorage<DocumentsFile>(
+        file,
+        { version: 1, documents: [] },
+        storage,
+      );
+    }
     return cache;
   }
 
   async function persist(data: DocumentsFile): Promise<void> {
-    await writeJsonFile(file, data);
+    await writeJsonWithStorage(file, data, storage);
   }
 
   function find(data: DocumentsFile, id: string): DocumentRecord | undefined {

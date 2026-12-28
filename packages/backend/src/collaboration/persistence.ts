@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as Y from 'yjs';
+import type { JsonStorage } from '../store/storage.js';
 
 export interface DocumentStore {
   load(documentName: string): Promise<Uint8Array | null>;
@@ -38,6 +39,28 @@ export function createFileStore(dataDir: string): DocumentStore {
       const update = Y.encodeStateAsUpdate(document);
       await writeFile(temporary, update);
       await rename(temporary, target);
+    },
+  };
+}
+
+/**
+ * Document store backed by remote string storage (e.g. Upstash Redis). Binary
+ * Yjs updates are stored base64-encoded, so they survive restarts on hosts with
+ * an ephemeral filesystem.
+ */
+export function createRemoteDocumentStore(storage: JsonStorage): DocumentStore {
+  const keyFor = (documentName: string): string => `doc:${documentFileName(documentName)}`;
+
+  return {
+    async load(documentName) {
+      const encoded = await storage.read(keyFor(documentName));
+      if (encoded === null) return null;
+      return new Uint8Array(Buffer.from(encoded, 'base64'));
+    },
+
+    async store(documentName, document) {
+      const update = Y.encodeStateAsUpdate(document);
+      await storage.write(keyFor(documentName), Buffer.from(update).toString('base64'));
     },
   };
 }

@@ -29,6 +29,13 @@ const EnvSchema = z.object({
   SERVE_FRONTEND: booleanFromString,
   FRONTEND_DIST_DIR: z.string().min(1).default('packages/frontend/dist'),
   COLLAB_DATA_DIR: z.string().min(1).default('.collabwrite-data'),
+  /**
+   * Optional Upstash Redis REST credentials. When both are set, users,
+   * documents, comments, and collaboration snapshots are persisted remotely so
+   * they survive restarts/redeploys on hosts with ephemeral filesystems.
+   */
+  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
   AI_ENABLED: booleanFromString,
 
   AUTH_SECRET: z.string().min(16).optional(),

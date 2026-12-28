@@ -41,3 +41,9 @@ services:
       # Used for voice assistance (Nemotron 3 Nano Omni); falls back to AI_KEY_WRITING.
       - key: AI_KEY_VOICE
         sync: false
+      # Optional durable storage for the free plan's ephemeral filesystem.
+      # Create a free Upstash Redis database and enter its REST URL + token.
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

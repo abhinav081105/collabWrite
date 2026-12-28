@@ -8,14 +8,21 @@ import { createCollaborationServer } from './collaboration/server.js';
 import { createCommentStore } from './store/comment-store.js';
 import { createUserStore } from './store/user-store.js';
 import { createDocumentRegistry } from './store/document-registry.js';
+import { createStorageFromEnv } from './store/storage.js';
 
 async function main(): Promise<void> {
   // AI is always on; there is no runtime on/off switch.
   const features = { collaboration: true, ai: true };
 
-  const users = createUserStore(env.COLLAB_DATA_DIR);
-  const registry = createDocumentRegistry(env.COLLAB_DATA_DIR);
-  const comments = createCommentStore(env.COLLAB_DATA_DIR);
+  const storage = createStorageFromEnv(env);
+  if (storage) {
+    console.log('[storage] using Upstash Redis for persistent data');
+  } else {
+    console.log(`[storage] persisting data in ${env.COLLAB_DATA_DIR}`);
+  }
+  const users = createUserStore(env.COLLAB_DATA_DIR, storage);
+  const registry = createDocumentRegistry(env.COLLAB_DATA_DIR, storage);
+  const comments = createCommentStore(env.COLLAB_DATA_DIR, storage);
 
   const backendRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
   const repoRoot = path.resolve(backendRoot, '..', '..');
@@ -53,6 +60,7 @@ async function main(): Promise<void> {
   const collaborationServer = createCollaborationServer({
     port: sharedPort ? env.PORT : env.COLLAB_PORT,
     dataDir: env.COLLAB_DATA_DIR,
+    storage,
     registry,
   });
 
@@ -90,7 +98,11 @@ async function main(): Promise<void> {
     console.log(`[collab] listening on ws://localhost:${env.COLLAB_PORT}`);
   }
 
-  console.log(`[collab] persisting documents in ${env.COLLAB_DATA_DIR}`);
+  console.log(
+    storage
+      ? '[collab] persisting documents in Upstash Redis'
+      : `[collab] persisting documents in ${env.COLLAB_DATA_DIR}`,
+  );
   if (serveFrontend) console.log(`[api] serving the frontend from ${frontendDir}`);
 
   let shuttingDown = false;
