@@ -352,4 +352,5 @@ describe('AI feature flag', () => {
     const { loadEnv } = await import('../src/config/env.js');
     expect(loadEnv({}).AI_ENABLED).toBe(false);
   });
+
 });

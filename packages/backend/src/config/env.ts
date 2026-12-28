@@ -132,73 +132,78 @@ export interface AiRetrySettings {
  * docs/decisions/0003-ai-optional-approval-gated.md and
  * docs/decisions/0010-multiple-ai-providers.md.
  */
-export const aiConfig = {
-  enabled: env.AI_ENABLED,
-  baseUrl: env.OPENROUTER_BASE_URL,
-  providers: {
-    research: env.AI_PROVIDER_RESEARCH ?? env.AI_PROVIDER,
-    writing: env.AI_PROVIDER_WRITING ?? env.AI_PROVIDER,
-    'quick-edit': env.AI_PROVIDER_QUICK_EDIT ?? env.AI_PROVIDER,
-    note: env.AI_PROVIDER_NOTE ?? env.AI_PROVIDER,
-    voice: env.AI_PROVIDER_VOICE ?? env.AI_PROVIDER,
-  } satisfies Record<string, AiProvider>,
-  nvidia: {
-    baseUrl: env.NVIDIA_BASE_URL,
-    model: env.AI_MODEL_NVIDIA,
-    apiKey: env.AI_KEY_NVIDIA,
-    thinking: env.AI_NVIDIA_THINKING,
-    maxTokens: env.AI_NVIDIA_MAX_TOKENS,
-    temperature: env.AI_NVIDIA_TEMPERATURE,
-    topP: env.AI_NVIDIA_TOP_P,
-    seed: env.AI_NVIDIA_SEED,
-  } satisfies AiNvidiaConfig,
-  models: {
-    research: {
-      id: env.AI_MODEL_RESEARCH,
-      apiKey: env.AI_KEY_RESEARCH,
-      fallback: {
-        id: env.AI_MODEL_RESEARCH_FALLBACK,
-        apiKey: env.AI_KEY_RESEARCH_FALLBACK ?? env.AI_KEY_RESEARCH ?? env.AI_KEY_WRITING,
+export function resolveAiConfig(env: Env) {
+  return {
+    enabled: env.AI_ENABLED,
+    baseUrl: env.OPENROUTER_BASE_URL,
+    providers: {
+      research: env.AI_PROVIDER_RESEARCH ?? env.AI_PROVIDER,
+      writing: env.AI_PROVIDER_WRITING ?? env.AI_PROVIDER,
+      'quick-edit': env.AI_PROVIDER_QUICK_EDIT ?? env.AI_PROVIDER,
+      note: env.AI_PROVIDER_NOTE ?? env.AI_PROVIDER,
+      voice: env.AI_PROVIDER_VOICE ?? env.AI_PROVIDER,
+    } satisfies Record<string, AiProvider>,
+    nvidia: {
+      baseUrl: env.NVIDIA_BASE_URL,
+      model: env.AI_MODEL_NVIDIA,
+      apiKey: env.AI_KEY_NVIDIA,
+      thinking: env.AI_NVIDIA_THINKING,
+      maxTokens: env.AI_NVIDIA_MAX_TOKENS,
+      temperature: env.AI_NVIDIA_TEMPERATURE,
+      topP: env.AI_NVIDIA_TOP_P,
+      seed: env.AI_NVIDIA_SEED,
+    } satisfies AiNvidiaConfig,
+    models: {
+      research: {
+        id: env.AI_MODEL_RESEARCH,
+        apiKey: env.AI_KEY_RESEARCH ?? env.AI_KEY_WRITING,
+        fallback: {
+          id: env.AI_MODEL_RESEARCH_FALLBACK,
+          apiKey: env.AI_KEY_RESEARCH_FALLBACK ?? env.AI_KEY_RESEARCH ?? env.AI_KEY_WRITING,
+        },
       },
-    },
-    writing: {
-      id: env.AI_MODEL_WRITING,
-      apiKey: env.AI_KEY_WRITING,
-      fallback: {
-        id: env.AI_MODEL_WRITING_FALLBACK,
-        apiKey: env.AI_KEY_WRITING_FALLBACK ?? env.AI_KEY_WRITING,
+      writing: {
+        id: env.AI_MODEL_WRITING,
+        apiKey: env.AI_KEY_WRITING,
+        fallback: {
+          id: env.AI_MODEL_WRITING_FALLBACK,
+          apiKey: env.AI_KEY_WRITING_FALLBACK ?? env.AI_KEY_WRITING,
+        },
       },
-    },
-    'quick-edit': {
-      id: env.AI_MODEL_QUICK_EDIT,
-      apiKey: env.AI_KEY_QUICK_EDIT,
-      fallback: {
-        id: env.AI_MODEL_QUICK_EDIT_FALLBACK,
-        apiKey: env.AI_KEY_QUICK_EDIT_FALLBACK ?? env.AI_KEY_QUICK_EDIT ?? env.AI_KEY_WRITING,
+      'quick-edit': {
+        id: env.AI_MODEL_QUICK_EDIT,
+        apiKey: env.AI_KEY_QUICK_EDIT ?? env.AI_KEY_WRITING,
+        fallback: {
+          id: env.AI_MODEL_QUICK_EDIT_FALLBACK,
+          apiKey: env.AI_KEY_QUICK_EDIT_FALLBACK ?? env.AI_KEY_QUICK_EDIT ?? env.AI_KEY_WRITING,
+        },
       },
-    },
-    note: {
-      id: env.AI_MODEL_NOTE,
-      apiKey: env.AI_KEY_NOTE,
-      fallback: {
-        id: env.AI_MODEL_NOTE_FALLBACK,
-        apiKey: env.AI_KEY_NOTE_FALLBACK ?? env.AI_KEY_NOTE ?? env.AI_KEY_WRITING,
+      note: {
+        id: env.AI_MODEL_NOTE,
+        apiKey: env.AI_KEY_NOTE ?? env.AI_KEY_WRITING,
+        fallback: {
+          id: env.AI_MODEL_NOTE_FALLBACK,
+          apiKey: env.AI_KEY_NOTE_FALLBACK ?? env.AI_KEY_NOTE ?? env.AI_KEY_WRITING,
+        },
       },
-    },
-    voice: {
-      id: env.AI_MODEL_VOICE,
-      apiKey: env.AI_KEY_VOICE ?? env.AI_KEY_WRITING,
-      fallback: {
-        id: env.AI_MODEL_VOICE_FALLBACK,
-        apiKey: env.AI_KEY_VOICE_FALLBACK ?? env.AI_KEY_VOICE ?? env.AI_KEY_WRITING,
+      voice: {
+        id: env.AI_MODEL_VOICE,
+        apiKey: env.AI_KEY_VOICE ?? env.AI_KEY_WRITING,
+        fallback: {
+          id: env.AI_MODEL_VOICE_FALLBACK,
+          apiKey: env.AI_KEY_VOICE_FALLBACK ?? env.AI_KEY_VOICE ?? env.AI_KEY_WRITING,
+        },
       },
-    },
-  } satisfies Record<string, AiModelConfig>,
-  retry: {
-    maxRetries: env.AI_MAX_RETRIES,
-    baseDelayMs: env.AI_RETRY_BASE_MS,
-    maxDelayMs: env.AI_RETRY_MAX_MS,
-    retryAfterCapMs: env.AI_RETRY_AFTER_CAP_MS,
-  } satisfies AiRetrySettings,
-  requestTimeoutMs: env.AI_REQUEST_TIMEOUT_MS,
-} as const;
+    } satisfies Record<string, AiModelConfig>,
+    retry: {
+      maxRetries: env.AI_MAX_RETRIES,
+      baseDelayMs: env.AI_RETRY_BASE_MS,
+      maxDelayMs: env.AI_RETRY_MAX_MS,
+      retryAfterCapMs: env.AI_RETRY_AFTER_CAP_MS,
+    } satisfies AiRetrySettings,
+    requestTimeoutMs: env.AI_REQUEST_TIMEOUT_MS,
+  } as const;
+}
+
+/** Resolved AI configuration for the running server process. */
+export const aiConfig = resolveAiConfig(env);

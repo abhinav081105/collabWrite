@@ -33,6 +33,14 @@ services:
       # Generated once and preserved across deploys.
       - key: AUTH_SECRET
         generateValue: true
-      # Keep AI off until you add provider keys in the Render dashboard.
+      # AI is on by default. Set to false in the dashboard to disable it.
       - key: AI_ENABLED
-        value: "false"
+        value: "true"
+      # Server-side OpenRouter keys. sync: false means Render asks for the
+      # value in the dashboard and never reads it from this file.
+      # AI_KEY_WRITING is the shared key for every role; per-role keys are optional.
+      - key: AI_KEY_WRITING
+        sync: false
+      # Used for voice assistance (Nemotron 3 Nano Omni); falls back to AI_KEY_WRITING.
+      - key: AI_KEY_VOICE
+        sync: false
