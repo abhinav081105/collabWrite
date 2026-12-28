@@ -11,7 +11,6 @@ import {
   AiVoiceResponseSchema,
   type AiStreamEvent,
 } from '@collabwrite/shared';
-import { aiConfig } from '../config/env.js';
 import {
   AiConfigError,
   AiStreamInterruptedError,
@@ -72,11 +71,6 @@ export function createAiRouter(): Router {
   const router = Router();
 
   router.post('/stream', async (req, res) => {
-    if (!aiConfig.enabled) {
-      res.status(503).json({ error: 'AI is disabled' });
-      return;
-    }
-
     const parsed = AiStreamRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid AI request', details: parsed.error.issues });
@@ -115,11 +109,6 @@ export function createAiRouter(): Router {
   });
 
   router.post('/suggest', async (req, res) => {
-    if (!aiConfig.enabled) {
-      res.status(503).json({ error: 'AI is disabled' });
-      return;
-    }
-
     const parsed = AiSuggestRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid AI suggestion request', details: parsed.error.issues });
@@ -143,10 +132,6 @@ export function createAiRouter(): Router {
   });
 
   router.post('/rewrite', async (req, res) => {
-    if (!aiConfig.enabled) {
-      res.status(503).json({ error: 'AI is disabled' });
-      return;
-    }
     const parsed = AiRewriteRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid AI rewrite request', details: parsed.error.issues });
@@ -168,10 +153,6 @@ export function createAiRouter(): Router {
   });
 
   router.post('/complete', async (req, res) => {
-    if (!aiConfig.enabled) {
-      res.status(503).json({ error: 'AI is disabled' });
-      return;
-    }
     const parsed = AiCompleteRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid AI completion request', details: parsed.error.issues });
@@ -193,10 +174,6 @@ export function createAiRouter(): Router {
   });
 
   router.post('/voice', async (req, res) => {
-    if (!aiConfig.enabled) {
-      res.status(503).json({ error: 'AI is disabled' });
-      return;
-    }
     const parsed = AiVoiceRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid AI voice request', details: parsed.error.issues });

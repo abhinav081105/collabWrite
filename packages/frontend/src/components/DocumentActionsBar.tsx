@@ -5,7 +5,7 @@ export interface DocumentActionsBarProps {
   commentsOpen: boolean;
   commentCount: number;
   onToggleComments: () => void;
-  aiEnabled: boolean;
+  canEdit: boolean;
   aiOpen: boolean;
   onToggleAi: () => void;
   onOpenShare: () => void;
@@ -15,7 +15,7 @@ export function DocumentActionsBar({
   commentsOpen,
   commentCount,
   onToggleComments,
-  aiEnabled,
+  canEdit,
   aiOpen,
   onToggleAi,
   onOpenShare,
@@ -32,7 +32,7 @@ export function DocumentActionsBar({
         <span className="hidden sm:inline">Share</span>
       </button>
 
-      {aiEnabled && (
+      {canEdit && (
         <ToolbarButton
           label={aiOpen ? 'Hide AI assistant' : 'Show AI assistant'}
           active={aiOpen}

@@ -64,7 +64,6 @@ export interface SelectionBubbleMenuProps {
   editor: Editor;
   canEdit: boolean;
   canComment: boolean;
-  aiEnabled: boolean;
   onAddComment: () => void;
   onAskAi: () => void;
   onQuickAction: (action: AiRewriteAction) => void;
@@ -74,7 +73,6 @@ export function SelectionBubbleMenu({
   editor,
   canEdit,
   canComment,
-  aiEnabled,
   onAddComment,
   onAskAi,
   onQuickAction,
@@ -203,7 +201,7 @@ export function SelectionBubbleMenu({
         </>
       )}
 
-      {canEdit && (canComment || aiEnabled) && <Divider />}
+      {canEdit && <Divider />}
 
       {canComment && (
         <BubbleButton label="Add comment" onClick={onAddComment}>
@@ -211,7 +209,7 @@ export function SelectionBubbleMenu({
         </BubbleButton>
       )}
 
-      {canEdit && aiEnabled && (
+      {canEdit && (
         <>
           <BubbleButton label="Ask AI about this selection" onClick={onAskAi}>
             <Sparkles className="h-4 w-4 text-indigo-600" />

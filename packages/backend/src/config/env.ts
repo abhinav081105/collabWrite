@@ -134,7 +134,8 @@ export interface AiRetrySettings {
  */
 export function resolveAiConfig(env: Env) {
   return {
-    enabled: env.AI_ENABLED,
+    // AI is always on in the app; AI_ENABLED is still parsed for compatibility.
+    enabled: true,
     baseUrl: env.OPENROUTER_BASE_URL,
     providers: {
       research: env.AI_PROVIDER_RESEARCH ?? env.AI_PROVIDER,

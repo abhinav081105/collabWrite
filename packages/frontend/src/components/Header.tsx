@@ -129,7 +129,6 @@ export interface HeaderProps {
   connectionStatus: ConnectionStatus;
   saveStatus: SaveStatus;
   users: AwarenessUser[];
-  aiEnabled: boolean;
   aiOpen: boolean;
   onToggleAi: () => void;
   commentsOpen: boolean;
@@ -148,7 +147,6 @@ export function Header(props: HeaderProps) {
     connectionStatus,
     saveStatus,
     users,
-    aiEnabled,
     canEdit,
     ...actions
   } = props;
@@ -180,18 +178,8 @@ export function Header(props: HeaderProps) {
             {connectionStatus === 'connected' ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
             {CONNECTION_LABEL[connectionStatus]}
           </span>
-          <span
-            className={
-              aiEnabled
-                ? 'hidden rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-medium text-indigo-800 lg:inline'
-                : 'hidden rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500 lg:inline'
-            }
-            title={aiEnabled ? 'AI assistance is available' : 'AI assistance is disabled'}
-          >
-            {aiEnabled ? 'AI on' : 'AI off'}
-          </span>
           <Collaborators users={users} />
-          <DocumentActionsBar aiEnabled={aiEnabled && canEdit} {...actions} />
+          <DocumentActionsBar canEdit={canEdit} {...actions} />
         </div>
       </div>
     </header>

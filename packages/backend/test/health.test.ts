@@ -30,7 +30,7 @@ describe('GET /health', () => {
     const parsed = HealthResponseSchema.parse(body);
 
     expect(parsed.status).toBe('ok');
-    expect(parsed.features.ai).toBe(false);
+    expect(parsed.features.ai).toBe(true);
     expect(parsed.features.collaboration).toBe(true);
   });
 });

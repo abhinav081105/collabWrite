@@ -48,13 +48,12 @@ function AccessDeniedScreen({ message }: { message: string }) {
 
 export interface EditorPageProps {
   documentId: string;
-  aiEnabled: boolean;
   token: string;
   user: User;
   share?: string;
 }
 
-export function EditorPage({ documentId, aiEnabled, token, user, share }: EditorPageProps) {
+export function EditorPage({ documentId, token, user, share }: EditorPageProps) {
   const config = useMemo(getAppConfig, []);
   const collaborator = useMemo(() => collaboratorForUser(user.name, user.id), [user.name, user.id]);
   const access = useDocumentAccess(config.apiUrl, documentId, token, share);
@@ -90,7 +89,6 @@ export function EditorPage({ documentId, aiEnabled, token, user, share }: Editor
       connectionStatus={status}
       user={collaborator}
       userId={user.id}
-      aiEnabled={aiEnabled}
       apiUrl={config.apiUrl}
       token={token}
       role={access.access.role}

@@ -35,7 +35,7 @@ export function createApp(options: CreateAppOptions): Express {
 
   app.use(cors());
   app.use(express.json({ limit: '2mb' }));
-  app.use('/health', createHealthRouter(options.features));
+  app.use('/health', createHealthRouter({ ...options.features, ai: true }));
   app.use('/auth', createAuthRouter(options.users));
   app.use(
     '/documents/:id/comments',

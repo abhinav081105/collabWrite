@@ -26,12 +26,11 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 export interface DashboardProps {
-  aiEnabled: boolean;
   apiUrl: string;
   session: Session;
 }
 
-export function Dashboard({ aiEnabled, apiUrl, session }: DashboardProps) {
+export function Dashboard({ apiUrl, session }: DashboardProps) {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,15 +95,6 @@ export function Dashboard({ aiEnabled, apiUrl, session }: DashboardProps) {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <h1 className="text-lg font-semibold">CollabWrite</h1>
           <div className="flex items-center gap-3">
-            <span
-              className={
-                aiEnabled
-                  ? 'rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-800'
-                  : 'rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500'
-              }
-            >
-              {aiEnabled ? 'AI: on' : 'AI: off'}
-            </span>
             <span className="hidden text-sm text-slate-600 sm:inline">{session.user.name}</span>
             <button
               type="button"

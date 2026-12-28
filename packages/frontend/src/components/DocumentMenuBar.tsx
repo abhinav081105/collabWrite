@@ -81,7 +81,6 @@ function CheckMark() {
 export interface DocumentMenuBarProps {
   editor: Editor;
   canEdit: boolean;
-  aiEnabled: boolean;
   aiOpen: boolean;
   aiSuggestionsEnabled: boolean;
   voiceOpen: boolean;
@@ -113,7 +112,6 @@ export interface DocumentMenuBarProps {
 export function DocumentMenuBar({
   editor,
   canEdit,
-  aiEnabled,
   aiOpen,
   aiSuggestionsEnabled,
   voiceOpen,
@@ -351,39 +349,33 @@ export function DocumentMenuBar({
                   </span>
                 )}
               </MenuItem>
-              {aiEnabled && (
-                <MenuItem
-                  onSelect={() => {
-                    onToggleAi();
-                    close();
-                  }}
-                >
-                  <Sparkles className={ICON} /> {aiOpen ? 'Hide' : 'Show'} AI assistant
-                  {aiOpen && <CheckMark />}
-                </MenuItem>
-              )}
-              {aiEnabled && (
-                <MenuItem
-                  onSelect={() => {
-                    onToggleAiSuggestions();
-                    close();
-                  }}
-                >
-                  <Sparkles className={ICON} /> Live grammar suggestions
-                  {aiSuggestionsEnabled && <CheckMark />}
-                </MenuItem>
-              )}
-              {aiEnabled && (
-                <MenuItem
-                  onSelect={() => {
-                    onToggleVoice();
-                    close();
-                  }}
-                >
-                  <Mic className={ICON} /> Voice assistant
-                  {voiceOpen && <CheckMark />}
-                </MenuItem>
-              )}
+              <MenuItem
+                onSelect={() => {
+                  onToggleAi();
+                  close();
+                }}
+              >
+                <Sparkles className={ICON} /> {aiOpen ? 'Hide' : 'Show'} AI assistant
+                {aiOpen && <CheckMark />}
+              </MenuItem>
+              <MenuItem
+                onSelect={() => {
+                  onToggleAiSuggestions();
+                  close();
+                }}
+              >
+                <Sparkles className={ICON} /> Live grammar suggestions
+                {aiSuggestionsEnabled && <CheckMark />}
+              </MenuItem>
+              <MenuItem
+                onSelect={() => {
+                  onToggleVoice();
+                  close();
+                }}
+              >
+                <Mic className={ICON} /> Voice assistant
+                {voiceOpen && <CheckMark />}
+              </MenuItem>
               <MenuSeparator />
               <MenuItem
                 onSelect={() => {
@@ -635,26 +627,22 @@ export function DocumentMenuBar({
               >
                 <Hash className={ICON} /> Word count
               </MenuItem>
-              {aiEnabled && (
-                <MenuItem
-                  onSelect={() => {
-                    onToggleAi();
-                    close();
-                  }}
-                >
-                  <Sparkles className={ICON} /> Ask AI assistant
-                </MenuItem>
-              )}
-              {aiEnabled && (
-                <MenuItem
-                  onSelect={() => {
-                    onToggleVoice();
-                    close();
-                  }}
-                >
-                  <Mic className={ICON} /> Voice assistant
-                </MenuItem>
-              )}
+              <MenuItem
+                onSelect={() => {
+                  onToggleAi();
+                  close();
+                }}
+              >
+                <Sparkles className={ICON} /> Ask AI assistant
+              </MenuItem>
+              <MenuItem
+                onSelect={() => {
+                  onToggleVoice();
+                  close();
+                }}
+              >
+                <Mic className={ICON} /> Voice assistant
+              </MenuItem>
               <MenuSeparator />
               <MenuItem
                 onSelect={() => {
@@ -692,7 +680,7 @@ export function DocumentMenuBar({
         </Dropdown>
 
         <div className="ml-auto flex items-center gap-0.5">
-          {aiEnabled && canEdit && (
+          {canEdit && (
             <ToolbarButton
               label={voiceOpen ? 'Close voice assistant' : 'Open voice assistant'}
               active={voiceOpen}

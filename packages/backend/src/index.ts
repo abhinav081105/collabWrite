@@ -10,7 +10,8 @@ import { createUserStore } from './store/user-store.js';
 import { createDocumentRegistry } from './store/document-registry.js';
 
 async function main(): Promise<void> {
-  const features = { collaboration: true, ai: env.AI_ENABLED };
+  // AI is always on; there is no runtime on/off switch.
+  const features = { collaboration: true, ai: true };
 
   const users = createUserStore(env.COLLAB_DATA_DIR);
   const registry = createDocumentRegistry(env.COLLAB_DATA_DIR);
@@ -41,7 +42,14 @@ async function main(): Promise<void> {
     staticDir: serveFrontend ? frontendDir : undefined,
   });
 
-  const sharedPort = env.COLLAB_ON_API_PORT || env.COLLAB_PORT === env.PORT;
+  // Hosted single-port deployments (Render) must serve WebSockets on the same
+  // port as the API. Do not rely on COLLAB_ON_API_PORT surviving env edits.
+  const sharedPort =
+    env.COLLAB_ON_API_PORT ||
+    env.COLLAB_PORT === env.PORT ||
+    env.SERVE_FRONTEND ||
+    env.NODE_ENV === 'production' ||
+    runningOnRender;
   const collaborationServer = createCollaborationServer({
     port: sharedPort ? env.PORT : env.COLLAB_PORT,
     dataDir: env.COLLAB_DATA_DIR,

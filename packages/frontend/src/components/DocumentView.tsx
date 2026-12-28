@@ -50,7 +50,6 @@ export interface DocumentViewProps {
   connectionStatus: ConnectionStatus;
   user: Collaborator;
   userId: string;
-  aiEnabled: boolean;
   apiUrl: string;
   token: string;
   role: DocumentAccessLevel;
@@ -72,7 +71,6 @@ export function DocumentView({
   connectionStatus,
   user,
   userId,
-  aiEnabled,
   apiUrl,
   token,
   role,
@@ -84,7 +82,7 @@ export function DocumentView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [draftAnchor, setDraftAnchor] = useState<CommentAnchor | null>(null);
-  const [aiSuggestionsEnabled, setAiSuggestionsEnabled] = useState(aiEnabled);
+  const [aiSuggestionsEnabled, setAiSuggestionsEnabled] = useState(true);
   const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [quickAction, setQuickAction] = useState<{
@@ -124,14 +122,14 @@ export function DocumentView({
   const aiSuggestions = useAiSuggestions({
     editor,
     apiUrl,
-    enabled: aiSuggestionsEnabled && aiEnabled && canEdit,
+    enabled: aiSuggestionsEnabled && canEdit,
     activeId: activeSuggestionId,
     onActiveIdChange: setActiveSuggestionId,
   });
   const aiGhost = useAiGhost({
     editor,
     apiUrl,
-    enabled: aiSuggestionsEnabled && aiEnabled && canEdit,
+    enabled: aiSuggestionsEnabled && canEdit,
     pause: aiSuggestions.loading,
     actionsRef: ghostActionsRef,
   });
@@ -336,7 +334,6 @@ export function DocumentView({
         connectionStatus={connectionStatus}
         saveStatus={saveStatus}
         users={users}
-        aiEnabled={aiEnabled}
         aiOpen={aiOpen}
         onToggleAi={toggleAi}
         commentsOpen={commentsOpen}
@@ -349,7 +346,6 @@ export function DocumentView({
       <DocumentMenuBar
         editor={editor}
         canEdit={canEdit}
-        aiEnabled={aiEnabled && canEdit}
         aiOpen={aiOpen}
         aiSuggestionsEnabled={aiSuggestionsEnabled}
         onToggleAiSuggestions={() => setAiSuggestionsEnabled((value) => !value)}
@@ -438,7 +434,7 @@ export function DocumentView({
           />
         )}
 
-        {aiOpen && aiEnabled && canEdit && (
+        {aiOpen && canEdit && (
           <AiPanel
             key={aiPanelKey}
             apiUrl={apiUrl}
@@ -472,7 +468,6 @@ export function DocumentView({
         editor={editor}
         canEdit={canEdit}
         canComment={canComment}
-        aiEnabled={aiEnabled}
         onAddComment={addCommentFromSelection}
         onAskAi={askAiFromSelection}
         onQuickAction={startQuickAction}
@@ -497,7 +492,7 @@ export function DocumentView({
         />
       )}
 
-      {editor && voiceOpen && aiEnabled && canEdit && (
+      {editor && voiceOpen && canEdit && (
         <VoiceAssistant
           editor={editor}
           apiUrl={apiUrl}
@@ -524,7 +519,7 @@ export function DocumentView({
           )}
         </span>
         <span className="hidden items-center gap-2 sm:inline-flex">
-          {aiEnabled && canEdit && aiSuggestionsEnabled && (
+          {canEdit && aiSuggestionsEnabled && (
             <span
               className="text-indigo-600"
               title={aiSuggestions.error ?? 'Live AI grammar and style suggestions'}

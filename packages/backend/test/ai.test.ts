@@ -348,9 +348,8 @@ describe('streamChat failure handling', () => {
 });
 
 describe('AI feature flag', () => {
-  it('defaults AI_ENABLED to false', async () => {
-    const { loadEnv } = await import('../src/config/env.js');
-    expect(loadEnv({}).AI_ENABLED).toBe(false);
+  it('keeps AI enabled regardless of AI_ENABLED', async () => {
+    const { loadEnv, resolveAiConfig } = await import('../src/config/env.js');
+    expect(resolveAiConfig(loadEnv({ AI_ENABLED: 'false' })).enabled).toBe(true);
   });
-
 });
