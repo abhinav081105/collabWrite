@@ -24,7 +24,7 @@ import { createDocument } from '../lib/api';
 import { exportDocx } from '../lib/exportDocx';
 import { downloadBlob, safeFileName } from '../lib/download';
 import { estimatePageCount } from '../lib/pageLayout';
-import { navigateTo, navigateToDashboard } from '../lib/routing';
+import { navigateTo, navigateToDashboard, navigateToProfile } from '../lib/routing';
 import { takePendingTemplate } from '../lib/templates';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useViewPreferences } from '../hooks/useViewPreferences';
@@ -535,7 +535,16 @@ export function DocumentView({
                       : 'AI grammar: clean'}
             </span>
           )}
-          Editing as {user.name} · document #{documentId}
+          Editing as{' '}
+          <button
+            type="button"
+            onClick={navigateToProfile}
+            title="Profile and change password"
+            className="font-medium text-slate-600 underline-offset-2 hover:text-indigo-600 hover:underline"
+          >
+            {user.name}
+          </button>{' '}
+          · document #{documentId}
         </span>
       </footer>
     </div>

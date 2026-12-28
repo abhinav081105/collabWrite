@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import {
+  AuthMessageResponseSchema,
   AuthResponseSchema,
   CommentThreadSchema,
   DocumentAccessResponseSchema,
   DocumentDetailSchema,
   DocumentSummarySchema,
   UserSchema,
+  type AuthMessageResponse,
   type AuthResponse,
+  type ChangePasswordRequest,
   type CommentThread,
   type CreateCommentReplyRequest,
   type CreateCommentThreadRequest,
@@ -86,6 +89,39 @@ export function me(apiUrl: string, token: string): Promise<User> {
   return request(apiUrl, '/auth/me', {
     token,
     schema: z.object({ user: UserSchema }).transform((value) => value.user),
+  });
+}
+
+export function forgotPassword(apiUrl: string, email: string): Promise<AuthMessageResponse> {
+  return request(apiUrl, '/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+    schema: AuthMessageResponseSchema,
+  });
+}
+
+export function resetPassword(
+  apiUrl: string,
+  token: string,
+  password: string,
+): Promise<AuthMessageResponse> {
+  return request(apiUrl, '/auth/reset-password', {
+    method: 'POST',
+    body: { token, password },
+    schema: AuthMessageResponseSchema,
+  });
+}
+
+export function changePassword(
+  apiUrl: string,
+  token: string,
+  input: ChangePasswordRequest,
+): Promise<AuthMessageResponse> {
+  return request(apiUrl, '/auth/change-password', {
+    method: 'POST',
+    token,
+    body: input,
+    schema: AuthMessageResponseSchema,
   });
 }
 

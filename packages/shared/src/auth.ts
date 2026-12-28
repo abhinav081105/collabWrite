@@ -27,4 +27,29 @@ export const AuthResponseSchema = z.object({
 });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
+export const ForgotPasswordRequestSchema = z.object({
+  email: z.string().email().max(254),
+});
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+
+export const ResetPasswordRequestSchema = z.object({
+  token: z.string().trim().min(1).max(512),
+  password: z.string().min(8).max(200),
+});
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
+
+export const ChangePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(8).max(200),
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+export const AuthMessageResponseSchema = z.object({
+  ok: z.literal(true),
+  message: z.string(),
+  /** Present only outside production when email delivery is not configured. */
+  resetUrl: z.string().optional(),
+});
+export type AuthMessageResponse = z.infer<typeof AuthMessageResponseSchema>;
+
 export const AUTH_HEADER = 'authorization';

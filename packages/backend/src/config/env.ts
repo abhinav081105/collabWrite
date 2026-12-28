@@ -42,6 +42,25 @@ const EnvSchema = z.object({
 
   AUTH_SECRET: z.string().min(16).optional(),
   AUTH_TOKEN_TTL_MS: z.coerce.number().int().positive().default(1000 * 60 * 60 * 24 * 30),
+  PASSWORD_RESET_TTL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(1000 * 60 * 30),
+  /** Public base URL used in emails (e.g. https://collabwrite.onrender.com). */
+  APP_URL: z.string().optional(),
+
+  /**
+   * Outgoing mail for password resets. Works with Gmail using an App Password
+   * (GMAIL_USER / GMAIL_APP_PASSWORD) or any SMTP provider (SMTP_*).
+   */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  GMAIL_USER: z.string().optional(),
+  GMAIL_APP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
 
   AI_PROVIDER: AiProviderSchema.default('openrouter'),
   AI_PROVIDER_RESEARCH: AiProviderSchema.optional(),

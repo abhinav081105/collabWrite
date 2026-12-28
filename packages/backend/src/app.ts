@@ -4,7 +4,7 @@ import cors from 'cors';
 import type { ServiceFeatures } from '@collabwrite/shared';
 import { createHealthRouter } from './routes/health.js';
 import { createAiRouter } from './routes/ai.js';
-import { createAuthRouter } from './routes/auth.js';
+import { createAuthRouter, type AuthRouterOptions } from './routes/auth.js';
 import { createCommentsRouter } from './routes/comments.js';
 import { createDocumentsRouter } from './routes/documents.js';
 import type { CommentStore } from './store/comment-store.js';
@@ -22,6 +22,8 @@ export interface CreateAppOptions {
    * routing.
    */
   staticDir?: string;
+  /** Optional overrides for the auth router (mail delivery, reset TTL, etc.). */
+  auth?: AuthRouterOptions;
 }
 
 const API_PREFIXES = ['/health', '/auth', '/documents', '/ai'];
@@ -36,7 +38,7 @@ export function createApp(options: CreateAppOptions): Express {
   app.use(cors());
   app.use(express.json({ limit: '2mb' }));
   app.use('/health', createHealthRouter({ ...options.features, ai: true }));
-  app.use('/auth', createAuthRouter(options.users));
+  app.use('/auth', createAuthRouter(options.users, options.auth));
   app.use(
     '/documents/:id/comments',
     createCommentsRouter({

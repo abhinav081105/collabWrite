@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, listDocuments, login, register } from './api';
+import {
+  ApiError,
+  changePassword,
+  forgotPassword,
+  listDocuments,
+  login,
+  register,
+  resetPassword,
+} from './api';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -44,5 +52,44 @@ describe('api client', () => {
     const error = await listDocuments('http://api', 't').catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(0);
+  });
+
+  it('requests a password reset email', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse({ ok: true, message: 'Check your email' }));
+    const result = await forgotPassword('http://api', 'a@example.com');
+    expect(result.ok).toBe(true);
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe('http://api/auth/forgot-password');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({ email: 'a@example.com' });
+  });
+
+  it('resets a password with a token', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse({ ok: true, message: 'Password updated' }));
+    await resetPassword('http://api', 'reset-token', 'newpassword');
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe('http://api/auth/reset-password');
+    expect(JSON.parse(String(init?.body))).toEqual({ token: 'reset-token', password: 'newpassword' });
+  });
+
+  it('changes the password with the bearer token', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse({ ok: true, message: 'Password changed' }));
+    await changePassword('http://api', 'session-token', {
+      currentPassword: 'oldpassword',
+      newPassword: 'newpassword',
+    });
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe('http://api/auth/change-password');
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer session-token');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      currentPassword: 'oldpassword',
+      newPassword: 'newpassword',
+    });
   });
 });

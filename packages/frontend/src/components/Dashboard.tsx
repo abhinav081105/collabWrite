@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FilePlus, FileText, LayoutTemplate, LogOut, Search } from 'lucide-react';
+import { FilePlus, FileText, LayoutTemplate, LogOut, Search, UserRound } from 'lucide-react';
 import type { DocumentSummary } from '@collabwrite/shared';
 import { createDocument, listDocuments } from '../lib/api';
-import { navigateTo } from '../lib/routing';
+import { navigateTo, navigateToProfile } from '../lib/routing';
 import { clearSession, type Session } from '../lib/session';
 import { setPendingTemplate, type PendingTemplate } from '../lib/templates';
 import { TemplateLibrary } from './TemplateLibrary';
@@ -95,7 +95,15 @@ export function Dashboard({ apiUrl, session }: DashboardProps) {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <h1 className="text-lg font-semibold">CollabWrite</h1>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-600 sm:inline">{session.user.name}</span>
+            <button
+              type="button"
+              onClick={navigateToProfile}
+              title="Profile and change password"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
+            >
+              <UserRound className="h-4 w-4" />
+              <span className="hidden sm:inline">{session.user.name}</span>
+            </button>
             <button
               type="button"
               onClick={clearSession}

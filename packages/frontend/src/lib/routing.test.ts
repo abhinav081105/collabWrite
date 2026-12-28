@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute } from './routing';
+import { parseRoute, resetNoticeFromLocation, resetTokenFromLocation } from './routing';
 
 describe('parseRoute', () => {
   it('shows the dashboard on a bare visit', () => {
@@ -29,5 +29,28 @@ describe('parseRoute', () => {
 
   it('honors an explicit dashboard view', () => {
     expect(parseRoute('?view=dashboard&doc=doc-123')).toEqual({ view: 'dashboard' });
+  });
+
+  it('opens the profile view when requested', () => {
+    expect(parseRoute('?view=profile')).toEqual({ view: 'profile' });
+    expect(parseRoute('?view=profile&doc=doc-123')).toEqual({ view: 'profile' });
+  });
+});
+
+describe('password reset location helpers', () => {
+  it('reads the reset token from the reset-password path', () => {
+    expect(resetTokenFromLocation('/reset-password', '?token=abc123')).toBe('abc123');
+    expect(resetTokenFromLocation('/reset-password/', '?token=abc123')).toBe('abc123');
+    expect(resetTokenFromLocation('/reset-password', '')).toBe('');
+  });
+
+  it('ignores other paths', () => {
+    expect(resetTokenFromLocation('/', '?token=abc123')).toBeNull();
+    expect(resetTokenFromLocation('/documents', '?token=abc123')).toBeNull();
+  });
+
+  it('detects the post-reset notice', () => {
+    expect(resetNoticeFromLocation('?reset=success')).toContain('Password updated');
+    expect(resetNoticeFromLocation('')).toBeNull();
   });
 });
